@@ -7,6 +7,8 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
@@ -22,17 +24,19 @@ public class OrderMessagingService extends FirebaseMessagingService {
 
     public static void createNotificationChannel(Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationManager manager =
-                    (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (manager == null) return;
-
-            NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("Pemberitahuan pesanan baru untuk mitra JAJANINfood");
+            NotificationChannel channel = new NotificationChannel(CHANNEL_ID, CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription("Panggilan pesanan baru untuk mitra JAJANINfood");
             channel.enableVibration(true);
-            channel.setVibrationPattern(new long[] {0, 700, 350, 700});
+            channel.setVibrationPattern(new long[]{0, 700, 350, 700});
+            channel.enableLights(true);
             channel.setLightColor(Color.rgb(0, 137, 128));
             channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+                    new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
             manager.createNotificationChannel(channel);
         }
     }
@@ -40,30 +44,34 @@ public class OrderMessagingService extends FirebaseMessagingService {
     @Override
     public void onMessageReceived(@NonNull RemoteMessage remoteMessage) {
         Map<String, String> data = remoteMessage.getData();
+        String orderId = data.get("order_id");
+        if (!"new_order_call".equals(data.get("type")) || orderId == null || orderId.isEmpty()) return;
         String title = data.get("title");
         String body = data.get("body");
-        if (title == null || title.trim().isEmpty()) title = "Pesanan baru";
+        if (title == null || title.trim().isEmpty()) title = "Panggilan pesanan baru";
         if (body == null || body.trim().isEmpty()) body = "Ada pesanan baru yang perlu diperiksa.";
 
         createNotificationChannel(this);
-        NotificationManager manager =
-                (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager == null) return;
 
-        Intent openApp = new Intent(this, MainActivity.class);
-        openApp.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        String orderId = data.get("order_id");
-        if (orderId != null) openApp.putExtra("order_id", orderId);
+        Intent callIntent = new Intent(this, IncomingOrderActivity.class);
+        callIntent.putExtra("order_id", orderId);
+        callIntent.putExtra("order_title", title);
+        callIntent.putExtra("order_body", body);
+        callIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        int requestCode = orderId.hashCode();
+        PendingIntent fullScreen = PendingIntent.getActivity(this, requestCode, callIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        int requestCode = orderId == null ? (int) System.currentTimeMillis() : orderId.hashCode();
-        PendingIntent pendingIntent = PendingIntent.getActivity(
-                this, requestCode, openApp,
+        Intent openApp = new Intent(this, MainActivity.class);
+        openApp.putExtra("order_id", orderId);
+        openApp.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent content = PendingIntent.getActivity(this, requestCode + 1, openApp,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                ? new Notification.Builder(this, CHANNEL_ID)
-                : new Notification.Builder(this);
-
+                ? new Notification.Builder(this, CHANNEL_ID) : new Notification.Builder(this);
         Notification notification = builder
                 .setSmallIcon(R.drawable.ic_stat_order)
                 .setContentTitle(title)
@@ -72,19 +80,21 @@ public class OrderMessagingService extends FirebaseMessagingService {
                 .setCategory(Notification.CATEGORY_CALL)
                 .setPriority(Notification.PRIORITY_MAX)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setAutoCancel(true)
-                .setContentIntent(pendingIntent)
-                .setDefaults(Notification.DEFAULT_ALL)
-                .setVibrate(new long[] {0, 700, 350, 700})
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setContentIntent(content)
+                .setFullScreenIntent(fullScreen, true)
+                .setVibrate(new long[]{0, 700, 350, 700})
+                .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
                 .build();
+        manager.notify(requestCode, notification);
 
-        int notificationId = orderId == null ? requestCode : orderId.hashCode();
-        manager.notify(notificationId, notification);
+        // Overlay appears over other apps only after the user grants Android's special access.
+        OrderOverlay.show(this, orderId, title, body);
     }
 
     @Override
     public void onNewToken(@NonNull String token) {
-        // Token registration to the JAJANINfood backend will be added with the
-        // authenticated seller-session integration; never log or expose this token.
+        // MainActivity refreshes the authenticated token registration when the app resumes.
     }
 }
