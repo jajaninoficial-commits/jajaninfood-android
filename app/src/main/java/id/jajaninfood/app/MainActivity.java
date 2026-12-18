@@ -2,11 +2,15 @@ package id.jajaninfood.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.provider.Settings;
+import android.widget.Toast;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -43,6 +47,10 @@ public class MainActivity extends Activity {
     private GeolocationPermissions.Callback pendingLocationCallback;
     private String pendingLocationOrigin;
     private ValueCallback<Uri[]> pendingFileCallback;
+    private static final int OVERLAY_SETTINGS_REQUEST = 4104;
+    private static final int FULL_SCREEN_SETTINGS_REQUEST = 4105;
+    private int specialPermissionStep = 0;
+    private String pendingOrderId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -93,7 +101,11 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (isJajaninOrigin(Uri.parse(url))) registerPushTokenFromWebSession();
+                if (isJajaninOrigin(Uri.parse(url))) {
+                    registerPushTokenFromWebSession();
+                    deliverIncomingOrderToWeb();
+                    promptCallPermissions();
+                }
             }
 
             @Override
@@ -152,11 +164,20 @@ public class MainActivity extends Activity {
             }
         });
 
+        handleIncomingOrderIntent(getIntent());
         if (savedInstanceState != null && webView.restoreState(savedInstanceState) != null) {
             // Keep the restored page and its navigation history.
         } else {
             webView.loadUrl(HOME_URL);
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingOrderIntent(intent);
+        deliverIncomingOrderToWeb();
     }
 
     @Override
@@ -170,6 +191,58 @@ public class MainActivity extends Activity {
             if (isJajaninOrigin(current)) {
                 webView.post(this::registerPushTokenFromWebSession);
             }
+        }
+    }
+
+    private void handleIncomingOrderIntent(Intent intent) {
+        if (intent == null) return;
+        String orderId = intent.getStringExtra("order_id");
+        if (orderId != null && !orderId.trim().isEmpty()) {
+            pendingOrderId = orderId;
+            Toast.makeText(this, "Ada panggilan pesanan baru. Silakan periksa pesanan.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void deliverIncomingOrderToWeb() {
+        if (webView == null || pendingOrderId == null) return;
+        final String orderId = pendingOrderId;
+        pendingOrderId = null;
+        String safeId = JSONObject.quote(orderId);
+        webView.evaluateJavascript("(function(){window.dispatchEvent(new CustomEvent('jajaninfood:incoming-order',{detail:{order_id:" + safeId + "}}));})()", null);
+    }
+
+    private void promptCallPermissions() {
+        if (isFinishing()) return;
+        if (Build.VERSION.SDK_INT >= 34 && specialPermissionStep == 0) {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null && !nm.canUseFullScreenIntent()) {
+                specialPermissionStep = 1;
+                new AlertDialog.Builder(this)
+                    .setTitle("Aktifkan panggilan pesanan")
+                    .setMessage("Agar panggilan pesanan dapat muncul memenuhi layar saat aplikasi lain dibuka atau layar terkunci, izinkan JAJANINfood menampilkan notifikasi layar penuh.")
+                    .setNegativeButton("NANTI", (d, w) -> { specialPermissionStep = 2; promptCallPermissions(); })
+                    .setPositiveButton("AKTIFKAN", (d, w) -> {
+                        try {
+                            startActivityForResult(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                    Uri.parse("package:" + getPackageName())), FULL_SCREEN_SETTINGS_REQUEST);
+                        } catch (Exception e) { specialPermissionStep = 2; promptCallPermissions(); }
+                    }).show();
+                return;
+            }
+            specialPermissionStep = 2;
+        }
+        if (Build.VERSION.SDK_INT >= 23 && specialPermissionStep == 2 && !Settings.canDrawOverlays(this)) {
+            specialPermissionStep = 3;
+            new AlertDialog.Builder(this)
+                .setTitle("Aktifkan layar mengambang")
+                .setMessage("Izinkan JAJANINfood tampil di atas aplikasi lain agar pemberitahuan pesanan terlihat saat Anda membuka WhatsApp, YouTube, atau aplikasi lain.")
+                .setNegativeButton("NANTI", (d, w) -> specialPermissionStep = 4)
+                .setPositiveButton("AKTIFKAN", (d, w) -> {
+                    try {
+                        startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:" + getPackageName())), OVERLAY_SETTINGS_REQUEST);
+                    } catch (Exception e) { specialPermissionStep = 4; }
+                }).show();
         }
     }
 
@@ -266,6 +339,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == FULL_SCREEN_SETTINGS_REQUEST) {
+            specialPermissionStep = 2;
+            promptCallPermissions();
+        } else if (requestCode == OVERLAY_SETTINGS_REQUEST) {
+            specialPermissionStep = 4;
+            if (!Settings.canDrawOverlays(this)) {
+                Toast.makeText(this, "Layar mengambang belum diizinkan. Notifikasi panggilan tetap tersedia.", Toast.LENGTH_LONG).show();
+            } else {
+                Toast.makeText(this, "Layar mengambang JAJANINfood aktif.", Toast.LENGTH_SHORT).show();
+            }
+        }
         if (requestCode == FILE_CHOOSER_REQUEST && pendingFileCallback != null) {
             Uri[] result = resultCode == RESULT_OK && data != null
                     ? WebChromeClient.FileChooserParams.parseResult(resultCode, data) : null;
