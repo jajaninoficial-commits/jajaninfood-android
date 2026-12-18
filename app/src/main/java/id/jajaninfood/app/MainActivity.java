@@ -121,7 +121,7 @@ public class MainActivity extends Activity {
                     intent = params.createIntent();
                     startActivityForResult(intent, FILE_CHOOSER_REQUEST);
                     return true;
-                } catch (ActivityNotFoundException | RuntimeException e) {
+                } catch (RuntimeException e) {
                     pendingFileCallback = null;
                     callback.onReceiveValue(null);
                     return false;
