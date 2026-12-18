@@ -159,6 +159,20 @@ public class MainActivity extends Activity {
         }
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Retry registration when returning to the app (for example after sign-in
+        // or notification permission prompts). The backend validates the current
+        // Supabase session before associating this device with a merchant account.
+        if (webView != null && webView.getUrl() != null) {
+            Uri current = Uri.parse(webView.getUrl());
+            if (isJajaninOrigin(current)) {
+                webView.post(this::registerPushTokenFromWebSession);
+            }
+        }
+    }
+
     private void registerPushTokenFromWebSession() {
         if (webView == null) return;
         FirebaseMessaging.getInstance().getToken().addOnSuccessListener(fcmToken -> {
