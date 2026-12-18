@@ -5,8 +5,11 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.webkit.GeolocationPermissions;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -14,6 +17,8 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
 
 public class MainActivity extends Activity {
     private static final String HOME_URL = "https://jajaninfood.my.id/";
@@ -22,6 +27,7 @@ public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 4102;
 
     private WebView webView;
+    private ProgressBar progressBar;
     private GeolocationPermissions.Callback pendingLocationCallback;
     private String pendingLocationOrigin;
     private ValueCallback<Uri[]> pendingFileCallback;
@@ -29,8 +35,23 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getWindow().setStatusBarColor(Color.rgb(0, 137, 128));
+        getWindow().setNavigationBarColor(Color.rgb(0, 105, 98));
+
+        FrameLayout root = new FrameLayout(this);
         webView = new WebView(this);
-        setContentView(webView);
+        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progressBar.setIndeterminate(false);
+        progressBar.setMax(100);
+        progressBar.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.rgb(255, 193, 7)));
+        progressBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(220, 240, 236)));
+        FrameLayout.LayoutParams webParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+        FrameLayout.LayoutParams progressParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(3));
+        root.addView(webView, webParams);
+        root.addView(progressBar, progressParams);
+        setContentView(root);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -40,27 +61,41 @@ public class MainActivity extends Activity {
         settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setSupportMultipleWindows(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setTextZoom(100);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            settings.setSafeBrowsingEnabled(true);
+        }
 
+        webView.setBackgroundColor(Color.WHITE);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                if ("https".equalsIgnoreCase(uri.getScheme()) &&
-                        HOME_HOST.equalsIgnoreCase(uri.getHost())) {
-                    return false;
-                }
-                openExternal(uri);
-                return true;
+                return routeUrl(request.getUrl());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return routeUrl(Uri.parse(url));
             }
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                progressBar.setProgress(newProgress);
+                progressBar.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
+            }
+
+            @Override
             public void onGeolocationPermissionsShowPrompt(
                     String origin, GeolocationPermissions.Callback callback) {
                 Uri uri = Uri.parse(origin);
-                if (!"https".equalsIgnoreCase(uri.getScheme()) ||
-                        !HOME_HOST.equalsIgnoreCase(uri.getHost())) {
+                if (!isJajaninOrigin(uri)) {
                     callback.invoke(origin, false, false);
                     return;
                 }
@@ -81,13 +116,12 @@ public class MainActivity extends Activity {
                     FileChooserParams params) {
                 if (pendingFileCallback != null) pendingFileCallback.onReceiveValue(null);
                 pendingFileCallback = callback;
-                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("*/*");
+                Intent intent;
                 try {
-                    startActivityForResult(Intent.createChooser(intent, "Pilih file"), FILE_CHOOSER_REQUEST);
+                    intent = params.createIntent();
+                    startActivityForResult(intent, FILE_CHOOSER_REQUEST);
                     return true;
-                } catch (ActivityNotFoundException e) {
+                } catch (ActivityNotFoundException | RuntimeException e) {
                     pendingFileCallback = null;
                     callback.onReceiveValue(null);
                     return false;
@@ -95,11 +129,28 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState);
+        if (savedInstanceState != null && webView.restoreState(savedInstanceState) != null) {
+            // Keep the restored page and its navigation history.
         } else {
             webView.loadUrl(HOME_URL);
         }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private boolean isJajaninOrigin(Uri uri) {
+        String host = uri.getHost();
+        return "https".equalsIgnoreCase(uri.getScheme()) &&
+                (HOME_HOST.equalsIgnoreCase(host) ||
+                 (host != null && host.toLowerCase().endsWith("." + HOME_HOST)));
+    }
+
+    private boolean routeUrl(Uri uri) {
+        if (isJajaninOrigin(uri)) return false;
+        openExternal(uri);
+        return true;
     }
 
     private boolean hasLocationPermission() {
@@ -130,8 +181,8 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == FILE_CHOOSER_REQUEST && pendingFileCallback != null) {
-            Uri[] result = resultCode == RESULT_OK && data != null && data.getData() != null
-                    ? new Uri[] { data.getData() } : null;
+            Uri[] result = resultCode == RESULT_OK && data != null
+                    ? WebChromeClient.FileChooserParams.parseResult(resultCode, data) : null;
             pendingFileCallback.onReceiveValue(result);
             pendingFileCallback = null;
         }
@@ -140,7 +191,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
-        webView.saveState(outState);
+        if (webView != null) webView.saveState(outState);
     }
 
     @Override
@@ -152,7 +203,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (pendingFileCallback != null) pendingFileCallback.onReceiveValue(null);
+        if (pendingLocationCallback != null) pendingLocationCallback.invoke(pendingLocationOrigin, false, false);
         if (webView != null) {
+            webView.stopLoading();
             webView.destroy();
             webView = null;
         }
