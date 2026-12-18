@@ -20,11 +20,23 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 
+import com.google.firebase.messaging.FirebaseMessaging;
+
+import org.json.JSONObject;
+import org.json.JSONTokener;
+
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+
 public class MainActivity extends Activity {
     private static final String HOME_URL = "https://jajaninfood.my.id/";
     private static final String HOME_HOST = "jajaninfood.my.id";
     private static final int LOCATION_PERMISSION_REQUEST = 4101;
     private static final int FILE_CHOOSER_REQUEST = 4102;
+    private static final String SUPABASE_URL = "https://shnwuyyrfqgmlsrccoqx.supabase.co";
+    private static final String SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNobnd1eXlyZnFnbWxzcmNjb3F4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3MjQxMTEsImV4cCI6MjEwOTMwMDExMX0.nF3_Na-dnM5_DwCTeC6IIyUL0dkKeysebPly8U5VcIE";
 
     private WebView webView;
     private ProgressBar progressBar;
@@ -78,6 +90,12 @@ public class MainActivity extends Activity {
         webView.setBackgroundColor(Color.WHITE);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (isJajaninOrigin(Uri.parse(url))) registerPushTokenFromWebSession();
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return routeUrl(request.getUrl());
@@ -138,6 +156,55 @@ public class MainActivity extends Activity {
             // Keep the restored page and its navigation history.
         } else {
             webView.loadUrl(HOME_URL);
+        }
+    }
+
+    private void registerPushTokenFromWebSession() {
+        if (webView == null) return;
+        FirebaseMessaging.getInstance().getToken().addOnSuccessListener(fcmToken -> {
+            String script = "(function(){try{for(const k of Object.keys(localStorage)){if(k.endsWith('-auth-token')){const s=JSON.parse(localStorage.getItem(k));if(s&&s.access_token)return JSON.stringify({access_token:s.access_token});}}}catch(e){}return '';})()";
+            runOnUiThread(() -> webView.evaluateJavascript(script, result -> {
+                try {
+                    Object decoded = new JSONTokener(result == null ? "\\\"\\\"" : result).nextValue();
+                    if (!(decoded instanceof String) || ((String) decoded).isEmpty()) return;
+                    JSONObject session = new JSONObject((String) decoded);
+                    String accessToken = session.optString("access_token", "");
+                    if (accessToken.isEmpty()) return;
+                    new Thread(() -> sendPushTokenRegistration(fcmToken, accessToken)).start();
+                } catch (Exception ignored) {
+                    // No authenticated Supabase session is available in this WebView yet.
+                }
+            }));
+        });
+    }
+
+    private void sendPushTokenRegistration(String fcmToken, String accessToken) {
+        HttpURLConnection connection = null;
+        try {
+            URL url = new URL(SUPABASE_URL + "/functions/v1/register-device-token");
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(15000);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json");
+            connection.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+            connection.setRequestProperty("Authorization", "Bearer " + accessToken);
+            JSONObject payload = new JSONObject();
+            payload.put("token", fcmToken);
+            payload.put("platform", "android");
+            payload.put("app_version", "1.0.1");
+            try (OutputStream output = connection.getOutputStream()) {
+                output.write(payload.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) {
+                android.util.Log.w("JAJANINfoodPush", "Token registration returned HTTP " + status);
+            }
+        } catch (Exception e) {
+            android.util.Log.w("JAJANINfoodPush", "Token registration could not complete", e);
+        } finally {
+            if (connection != null) connection.disconnect();
         }
     }
 
