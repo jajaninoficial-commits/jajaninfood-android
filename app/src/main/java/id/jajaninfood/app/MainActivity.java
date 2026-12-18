@@ -213,6 +213,7 @@ public class MainActivity extends Activity {
 
     private void promptCallPermissions() {
         if (isFinishing()) return;
+        if (Build.VERSION.SDK_INT < 34 && specialPermissionStep == 0) specialPermissionStep = 2;
         if (Build.VERSION.SDK_INT >= 34 && specialPermissionStep == 0) {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null && !nm.canUseFullScreenIntent()) {
