@@ -35,6 +35,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        OrderMessagingService.createNotificationChannel(this);
+        if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 4103);
+        }
         getWindow().setStatusBarColor(Color.rgb(0, 137, 128));
         getWindow().setNavigationBarColor(Color.rgb(0, 105, 98));
 
