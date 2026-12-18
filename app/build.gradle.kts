@@ -22,6 +22,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
-    implementation("com.google.firebase:firebase-messaging")
+    // Firebase Messaging 25.1.3 retains minSdk 23 support.
+    // Firebase Messaging 26.x requires API 24 and would exclude Android 6 devices.
+    implementation("com.google.firebase:firebase-messaging:25.1.3")
 }
