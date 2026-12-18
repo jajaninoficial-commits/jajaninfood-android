@@ -1,15 +1,15 @@
 {
   "project_info": {
-    "nomor_proyek": "1035206917440",
+    "project_number": "1035206917440",
     "project_id": "jajaninfood-ad11c",
     "storage_bucket": "jajaninfood-ad11c.firebasestorage.app"
   },
-  "klien": [
+  "client": [
     {
-      "informasi_klien": {
+      "client_info": {
         "mobilesdk_app_id": "1:1035206917440:android:6b9f21fe18b32705a3cea5",
         "android_client_info": {
-          "nama_paket": "id.jajaninfood.app"
+          "package_name": "id.jajaninfood.app"
         }
       },
       "oauth_client": [],
@@ -18,12 +18,12 @@
           "current_key": "AIzaSyBGdRBaRhIMvXS9RoOwGXcgvepmY5rAQ8w"
         }
       ],
-      "layanan": {
+      "services": {
         "appinvite_service": {
-          "klien_oauth_platform_lain": []
+          "other_platform_oauth_client": []
         }
       }
     }
   ],
-  "versi_konfigurasi": "1"
+  "configuration_version": "1"
 }
