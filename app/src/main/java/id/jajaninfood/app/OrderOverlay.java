@@ -63,7 +63,9 @@ public final class OrderOverlay {
         actions.addView(close);
         panel.addView(actions);
 
-        int type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+        int type = android.os.Build.VERSION.SDK_INT >= 26
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
                 type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
