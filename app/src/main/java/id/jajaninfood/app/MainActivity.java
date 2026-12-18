@@ -56,10 +56,6 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         OrderMessagingService.createNotificationChannel(this);
-        if (Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 4103);
-        }
         getWindow().setStatusBarColor(Color.rgb(0, 137, 128));
         getWindow().setNavigationBarColor(Color.rgb(0, 105, 98));
 
@@ -104,7 +100,7 @@ public class MainActivity extends Activity {
                 if (isJajaninOrigin(Uri.parse(url))) {
                     registerPushTokenFromWebSession();
                     deliverIncomingOrderToWeb();
-                    promptCallPermissions();
+                    promptNotificationPermission();
                 }
             }
 
@@ -209,6 +205,28 @@ public class MainActivity extends Activity {
         pendingOrderId = null;
         String safeId = JSONObject.quote(orderId);
         webView.evaluateJavascript("(function(){window.dispatchEvent(new CustomEvent('jajaninfood:incoming-order',{detail:{order_id:" + safeId + "}}));})()", null);
+    }
+
+    private void promptNotificationPermission() {
+        if (Build.VERSION.SDK_INT < 33) {
+            promptCallPermissions();
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            promptCallPermissions();
+            return;
+        }
+        if (shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            new AlertDialog.Builder(this)
+                .setTitle("Izinkan notifikasi pesanan")
+                .setMessage("JAJANINfood perlu izin notifikasi agar pesanan baru tetap dapat diberitahukan saat aplikasi tidak sedang dibuka.")
+                .setNegativeButton("NANTI", (d, w) -> { })
+                .setPositiveButton("IZINKAN", (d, w) ->
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 4103))
+                .show();
+        } else {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 4103);
+        }
     }
 
     private void promptCallPermissions() {
@@ -329,7 +347,23 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == LOCATION_PERMISSION_REQUEST && pendingLocationCallback != null) {
+        if (requestCode == 4103) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (granted) {
+                Toast.makeText(this, "Notifikasi pesanan JAJANINfood diizinkan.", Toast.LENGTH_SHORT).show();
+                promptCallPermissions();
+            } else {
+                new AlertDialog.Builder(this)
+                    .setTitle("Notifikasi belum diizinkan")
+                    .setMessage("Tanpa izin notifikasi, pemberitahuan pesanan baru mungkin tidak muncul saat Anda berada di aplikasi lain.")
+                    .setNegativeButton("NANTI", (d, w) -> { })
+                    .setPositiveButton("BUKA PENGATURAN", (d, w) -> {
+                        Intent settings = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                        settings.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                        startActivity(settings);
+                    }).show();
+            }
+        } else if (requestCode == LOCATION_PERMISSION_REQUEST && pendingLocationCallback != null) {
             boolean granted = hasLocationPermission();
             pendingLocationCallback.invoke(pendingLocationOrigin, granted, false);
             pendingLocationCallback = null;
