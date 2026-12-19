@@ -165,33 +165,33 @@ public class IncomingOrderActivity extends Activity {
                         "POST", token, payload.toString());
                 JSONObject data = new JSONObject(raw);
                 StringBuilder text = new StringBuilder();
-                text.append("PESANAN ").append(data.optString("order_code", "-")).append("\\n\\n");
-                text.append("LOKASI PENJEMPUTAN\\n");
+                text.append("PESANAN ").append(data.optString("order_code", "-")).append("\n\n");
+                text.append("LOKASI PENJEMPUTAN\n");
                 JSONArray stores = data.optJSONArray("pickup_stores");
                 if (stores != null && stores.length() > 0) {
                     for (int i = 0; i < stores.length(); i++) {
                         JSONObject store = stores.getJSONObject(i);
-                        text.append("• ").append(store.optString("store_name", "Toko")).append("\\n")
-                            .append(store.optString("address", "Alamat toko belum tersedia")).append("\\n");
+                        text.append("• ").append(store.optString("store_name", "Toko")).append("\n")
+                            .append(store.optString("address", "Alamat toko belum tersedia")).append("\n");
                     }
                 } else {
-                    text.append("Alamat toko belum tersedia.\\n");
+                    text.append("Alamat toko belum tersedia.\n");
                 }
-                text.append("\\nALAMAT TUJUAN\\n")
-                    .append(data.optString("customer_name", "Pelanggan")).append("\\n")
-                    .append(data.optString("customer_phone", "-")).append("\\n")
+                text.append("\nALAMAT TUJUAN\n")
+                    .append(data.optString("customer_name", "Pelanggan")).append("\n")
+                    .append(data.optString("customer_phone", "-")).append("\n")
                     .append(data.optString("delivery_address", "Alamat tujuan belum tersedia"));
                 double lat = data.optDouble("delivery_latitude", 0);
                 double lon = data.optDouble("delivery_longitude", 0);
-                if (lat != 0 || lon != 0) text.append("\\nKoordinat: ").append(lat).append(", ").append(lon);
-                text.append("\\n\\nPEMBAYARAN: ").append(data.optString("payment_method", "-"))
-                    .append("\\nTOTAL: Rp").append(data.optLong("total_amount", 0));
+                if (lat != 0 || lon != 0) text.append("\nKoordinat: ").append(lat).append(", ").append(lon);
+                text.append("\n\nPEMBAYARAN: ").append(data.optString("payment_method", "-"))
+                    .append("\nTOTAL: Rp").append(data.optLong("total_amount", 0));
                 JSONArray items = data.optJSONArray("items");
                 if (items != null && items.length() > 0) {
-                    text.append("\\n\\nRINGKASAN BARANG");
+                    text.append("\n\nRINGKASAN BARANG");
                     for (int i = 0; i < items.length(); i++) {
                         JSONObject item = items.getJSONObject(i);
-                        text.append("\\n• ").append(item.optString("product_name", "Produk"))
+                        text.append("\n• ").append(item.optString("product_name", "Produk"))
                             .append(" x").append(item.optInt("quantity", 1));
                     }
                 }
