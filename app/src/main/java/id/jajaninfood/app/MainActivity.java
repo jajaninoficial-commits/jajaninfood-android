@@ -276,6 +276,8 @@ public class MainActivity extends Activity {
                     JSONObject session = new JSONObject((String) decoded);
                     String accessToken = session.optString("access_token", "");
                     if (accessToken.isEmpty()) return;
+                    getSharedPreferences("jajaninfood_auth", MODE_PRIVATE).edit()
+                            .putString("access_token", accessToken).apply();
                     new Thread(() -> sendPushTokenRegistration(fcmToken, accessToken)).start();
                 } catch (Exception ignored) {
                     // No authenticated Supabase session is available in this WebView yet.
