@@ -10,6 +10,7 @@ import android.graphics.Color;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.os.Build;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 
@@ -52,8 +53,13 @@ public class OrderMessagingService extends FirebaseMessagingService {
         if (body == null || body.trim().isEmpty()) body = "Ada pesanan baru yang perlu diperiksa.";
 
         createNotificationChannel(this);
+        // Queue the overlay first: it must still be attempted if Android blocks a notification.
+        OrderOverlay.show(this, orderId, title, body);
         NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (manager == null) return;
+        if (manager == null) {
+            Log.e("JAJANINfoodPush", "NotificationManager unavailable; overlay was still requested");
+            return;
+        }
 
         Intent callIntent = new Intent(this, IncomingOrderActivity.class);
         callIntent.putExtra("order_id", orderId);
@@ -87,10 +93,11 @@ public class OrderMessagingService extends FirebaseMessagingService {
                 .setVibrate(new long[]{0, 700, 350, 700})
                 .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
                 .build();
-        manager.notify(requestCode, notification);
-
-        // Overlay appears over other apps only after the user grants Android's special access.
-        OrderOverlay.show(this, orderId, title, body);
+        try {
+            manager.notify(requestCode, notification);
+        } catch (SecurityException e) {
+            Log.e("JAJANINfoodPush", "Notification permission blocked the notification; overlay was already requested", e);
+        }
     }
 
     @Override
