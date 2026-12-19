@@ -188,6 +188,7 @@ public class MainActivity extends Activity {
                 webView.post(this::registerPushTokenFromWebSession);
             }
         }
+        startFloatingMenuIfAllowed();
     }
 
     private void handleIncomingOrderIntent(Intent intent) {
@@ -262,6 +263,17 @@ public class MainActivity extends Activity {
                                 Uri.parse("package:" + getPackageName())), OVERLAY_SETTINGS_REQUEST);
                     } catch (Exception e) { specialPermissionStep = 4; }
                 }).show();
+        }
+    }
+
+    private void startFloatingMenuIfAllowed() {
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) return;
+        Intent service = new Intent(this, FloatingMenuService.class);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service);
+            else startService(service);
+        } catch (RuntimeException e) {
+            android.util.Log.e("JAJANINfoodMenu", "Floating menu service could not start", e);
         }
     }
 
@@ -385,6 +397,7 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "Layar mengambang belum diizinkan. Notifikasi panggilan tetap tersedia.", Toast.LENGTH_LONG).show();
             } else {
                 Toast.makeText(this, "Layar mengambang JAJANINfood aktif.", Toast.LENGTH_SHORT).show();
+                startFloatingMenuIfAllowed();
             }
         }
         if (requestCode == FILE_CHOOSER_REQUEST && pendingFileCallback != null) {
