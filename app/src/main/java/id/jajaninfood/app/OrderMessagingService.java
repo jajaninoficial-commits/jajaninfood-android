@@ -53,8 +53,22 @@ public class OrderMessagingService extends FirebaseMessagingService {
         if (body == null || body.trim().isEmpty()) body = "Ada pesanan baru yang perlu diperiksa.";
 
         createNotificationChannel(this);
-        // Queue the overlay first: it must still be attempted if Android blocks a notification.
-        OrderOverlay.show(this, orderId, title, body);
+        // Start a foreground service so MIUI is less likely to kill the process after the app is backgrounded.
+        Intent overlayService = new Intent(this, OrderOverlayService.class);
+        overlayService.putExtra("order_id", orderId);
+        overlayService.putExtra("order_title", title);
+        overlayService.putExtra("order_body", body);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(overlayService);
+            } else {
+                startService(overlayService);
+            }
+        } catch (RuntimeException e) {
+            Log.e("JAJANINfoodPush", "Could not start foreground overlay service", e);
+            // Still attempt a direct overlay if the OS refuses the service start.
+            OrderOverlay.show(this, orderId, title, body);
+        }
         NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager == null) {
             Log.e("JAJANINfoodPush", "NotificationManager unavailable; overlay was still requested");
