@@ -111,7 +111,6 @@ public final class OrderOverlay {
                 context.stopService(new Intent(context, OrderOverlayService.class));
                 hideOnMain();
             });
-            holder.handler.postDelayed(OrderOverlay::hideOnMain, 60000);
             Log.i(TAG, "Floating order panel displayed");
         } catch (Exception e) {
             current = null;
@@ -127,7 +126,6 @@ public final class OrderOverlay {
         ViewHolder holder = current;
         current = null;
         if (holder == null) return;
-        holder.handler.removeCallbacksAndMessages(null);
         try {
             holder.manager.removeView(holder.view);
         } catch (Exception e) {
@@ -142,7 +140,6 @@ public final class OrderOverlay {
     private static final class ViewHolder {
         final WindowManager manager;
         final android.view.View view;
-        final Handler handler = new Handler(Looper.getMainLooper());
         ViewHolder(WindowManager manager, android.view.View view) {
             this.manager = manager;
             this.view = view;
