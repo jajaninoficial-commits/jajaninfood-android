@@ -57,7 +57,7 @@ public final class OrderOverlay {
             panel.addView(heading);
 
             TextView detail = new TextView(context);
-            detail.setText((title == null ? "Panggilan pesanan baru" : title) + "\\n" +
+            detail.setText((title == null ? "Panggilan pesanan baru" : title) + "\n" +
                     (body == null ? "Segera periksa pesanan." : body));
             detail.setTextColor(Color.WHITE);
             detail.setTextSize(13);
