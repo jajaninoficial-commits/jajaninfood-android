@@ -5,19 +5,19 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Build;
-import android.os.Handler;
 import android.os.IBinder;
-import android.os.Looper;
 import android.util.Log;
 
 public class OrderOverlayService extends Service {
     private static final String TAG = "JAJANINfoodOverlay";
     private static final String CHANNEL_ID = "jajaninfood_overlay_service";
     private static final int NOTIFICATION_ID = 7301;
-    private static final long MAX_DISPLAY_MS = 60000L;
-    private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable stopTask = this::stopSelf;
+    private static final String PREFS = "jajaninfood_order_overlay";
+    private static final String KEY_ID = "order_id";
+    private static final String KEY_TITLE = "order_title";
+    private static final String KEY_BODY = "order_body";
 
     @Override
     public void onCreate() {
@@ -27,24 +27,23 @@ public class OrderOverlayService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent == null) {
-            stopSelf(startId);
-            return START_NOT_STICKY;
-        }
-        String orderId = intent.getStringExtra("order_id");
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String orderId = intent == null ? prefs.getString(KEY_ID, null) : intent.getStringExtra(KEY_ID);
+        String title = intent == null ? prefs.getString(KEY_TITLE, null) : intent.getStringExtra(KEY_TITLE);
+        String body = intent == null ? prefs.getString(KEY_BODY, null) : intent.getStringExtra(KEY_BODY);
+
         if (orderId == null || orderId.isEmpty()) {
             stopSelf(startId);
             return START_NOT_STICKY;
         }
+        prefs.edit().putString(KEY_ID, orderId).putString(KEY_TITLE, title).putString(KEY_BODY, body).apply();
 
-        String title = intent.getStringExtra("order_title");
-        String body = intent.getStringExtra("order_body");
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(this, CHANNEL_ID) : new Notification.Builder(this);
         Notification notification = builder
                 .setSmallIcon(R.drawable.ic_stat_order)
                 .setContentTitle("JAJANINfood • Pesanan masuk")
-                .setContentText("Panel pesanan sedang aktif")
+                .setContentText("Panel pesanan aktif — tekan TUTUP untuk menutup")
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .setOngoing(true)
                 .build();
@@ -57,9 +56,7 @@ public class OrderOverlayService extends Service {
         }
 
         OrderOverlay.show(this, orderId, title, body);
-        handler.removeCallbacks(stopTask);
-        handler.postDelayed(stopTask, MAX_DISPLAY_MS);
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
 
     private void createChannel() {
@@ -68,7 +65,7 @@ public class OrderOverlayService extends Service {
             if (manager != null) {
                 NotificationChannel channel = new NotificationChannel(
                         CHANNEL_ID, "Layanan panel pesanan", NotificationManager.IMPORTANCE_LOW);
-                channel.setDescription("Menjaga panel pesanan JAJANINfood tetap tampil sementara");
+                channel.setDescription("Menjaga panel pesanan JAJANINfood tetap tampil sampai mitra menutupnya");
                 manager.createNotificationChannel(channel);
             }
         }
@@ -76,7 +73,7 @@ public class OrderOverlayService extends Service {
 
     @Override
     public void onDestroy() {
-        handler.removeCallbacksAndMessages(null);
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear().apply();
         OrderOverlay.hide(this);
         stopForeground(true);
         super.onDestroy();
