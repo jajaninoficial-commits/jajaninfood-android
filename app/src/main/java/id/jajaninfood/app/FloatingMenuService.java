@@ -18,6 +18,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.util.DisplayMetrics;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -37,6 +38,9 @@ public class FloatingMenuService extends Service {
     private View menuRoot;
     private WindowManager.LayoutParams windowParams;
     private LinearLayout expandedMenu;
+    private static final String PREFS = "jajaninfood_floating_menu";
+    private static final String KEY_X = "bubble_x";
+    private static final String KEY_Y = "bubble_y";
 
     @Override
     public void onCreate() {
@@ -99,7 +103,8 @@ public class FloatingMenuService extends Service {
         column.setGravity(Gravity.CENTER_HORIZONTAL);
 
         ImageView bubble = new ImageView(this);
-        bubble.setImageDrawable(getPackageManager().getApplicationIcon(getPackageName()));
+        // Use the app launcher asset, which carries the official JAJANINfood logo.
+        bubble.setImageResource(R.mipmap.ic_launcher);
         GradientDrawable circle = new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
         circle.setColor(Color.WHITE);
@@ -149,8 +154,10 @@ public class FloatingMenuService extends Service {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         windowParams.gravity = Gravity.TOP | Gravity.END;
-        windowParams.x = dp(12);
-        windowParams.y = dp(220);
+        android.content.SharedPreferences positionPrefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        windowParams.x = positionPrefs.getInt(KEY_X, dp(12));
+        windowParams.y = positionPrefs.getInt(KEY_Y, dp(220));
+        clampPosition();
 
         bubble.setOnTouchListener(new View.OnTouchListener() {
             private int startX, startY;
@@ -174,6 +181,7 @@ public class FloatingMenuService extends Service {
                         if (dragged) {
                             windowParams.x = Math.max(0, startX - dx);
                             windowParams.y = Math.max(0, startY + dy);
+                            clampPosition();
                             try { windowManager.updateViewLayout(menuRoot, windowParams); }
                             catch (RuntimeException e) { Log.w(TAG, "Bubble position update failed", e); }
                         }
@@ -182,6 +190,10 @@ public class FloatingMenuService extends Service {
                         if (!dragged) {
                             expandedMenu.setVisibility(expandedMenu.getVisibility() == View.VISIBLE
                                     ? View.GONE : View.VISIBLE);
+                        } else {
+                            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                    .putInt(KEY_X, windowParams.x)
+                                    .putInt(KEY_Y, windowParams.y).apply();
                         }
                         return true;
                     default:
@@ -207,6 +219,19 @@ public class FloatingMenuService extends Service {
             menuRoot = null;
             Log.e(TAG, "Unable to attach floating menu window", e);
         }
+    }
+
+    private void clampPosition() {
+        DisplayMetrics metrics = new DisplayMetrics();
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.graphics.Rect bounds = windowManager.getCurrentWindowMetrics().getBounds();
+            metrics.widthPixels = bounds.width();
+            metrics.heightPixels = bounds.height();
+        } else {
+            windowManager.getDefaultDisplay().getMetrics(metrics);
+        }
+        windowParams.x = Math.max(0, Math.min(windowParams.x, metrics.widthPixels - dp(58)));
+        windowParams.y = Math.max(0, Math.min(windowParams.y, metrics.heightPixels - dp(58)));
     }
 
     private Button makeButton(String label, int background, int foreground) {
