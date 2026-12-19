@@ -15,6 +15,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -91,6 +92,7 @@ public class MainActivity extends Activity {
             settings.setSafeBrowsingEnabled(true);
         }
 
+        webView.addJavascriptInterface(new StoreOverlayBridge(), "JAJANINfoodNative");
         webView.setBackgroundColor(Color.WHITE);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setWebViewClient(new WebViewClient() {
@@ -188,7 +190,7 @@ public class MainActivity extends Activity {
                 webView.post(this::registerPushTokenFromWebSession);
             }
         }
-        startFloatingMenuIfAllowed();
+        syncFloatingMenuFromSavedStoreState();
     }
 
     private void handleIncomingOrderIntent(Intent intent) {
@@ -263,6 +265,39 @@ public class MainActivity extends Activity {
                                 Uri.parse("package:" + getPackageName())), OVERLAY_SETTINGS_REQUEST);
                     } catch (Exception e) { specialPermissionStep = 4; }
                 }).show();
+        }
+    }
+
+    private void syncFloatingMenuFromSavedStoreState() {
+        boolean enabled = getSharedPreferences("jajaninfood_store_state", MODE_PRIVATE)
+                .getBoolean("floating_menu_enabled", false);
+        if (enabled) startFloatingMenuIfAllowed();
+        else stopFloatingMenu();
+    }
+
+    private void setFloatingMenuEnabled(boolean enabled) {
+        getSharedPreferences("jajaninfood_store_state", MODE_PRIVATE).edit()
+                .putBoolean("floating_menu_enabled", enabled).apply();
+        if (enabled) startFloatingMenuIfAllowed();
+        else stopFloatingMenu();
+    }
+
+    private void stopFloatingMenu() {
+        try { stopService(new Intent(this, FloatingMenuService.class)); }
+        catch (RuntimeException e) {
+            android.util.Log.w("JAJANINfoodMenu", "Unable to stop floating menu", e);
+        }
+    }
+
+    private final class StoreOverlayBridge {
+        @JavascriptInterface
+        public void setStoreState(boolean storeActive, int visibleProductCount) {
+            final boolean shouldShow = storeActive && visibleProductCount > 0;
+            runOnUiThread(() -> {
+                if (webView == null || webView.getUrl() == null
+                        || !isJajaninOrigin(Uri.parse(webView.getUrl()))) return;
+                setFloatingMenuEnabled(shouldShow);
+            });
         }
     }
 
@@ -397,7 +432,7 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "Layar mengambang belum diizinkan. Notifikasi panggilan tetap tersedia.", Toast.LENGTH_LONG).show();
             } else {
                 Toast.makeText(this, "Layar mengambang JAJANINfood aktif.", Toast.LENGTH_SHORT).show();
-                startFloatingMenuIfAllowed();
+                syncFloatingMenuFromSavedStoreState();
             }
         }
         if (requestCode == FILE_CHOOSER_REQUEST && pendingFileCallback != null) {
