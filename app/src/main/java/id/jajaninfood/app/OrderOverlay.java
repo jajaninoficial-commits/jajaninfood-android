@@ -104,9 +104,13 @@ public final class OrderOverlay {
                 } catch (Exception e) {
                     Log.e(TAG, "Could not open incoming order activity", e);
                 }
+                context.stopService(new Intent(context, OrderOverlayService.class));
                 hideOnMain();
             });
-            close.setOnClickListener(v -> hideOnMain());
+            close.setOnClickListener(v -> {
+                context.stopService(new Intent(context, OrderOverlayService.class));
+                hideOnMain();
+            });
             holder.handler.postDelayed(OrderOverlay::hideOnMain, 60000);
             Log.i(TAG, "Floating order panel displayed");
         } catch (Exception e) {
