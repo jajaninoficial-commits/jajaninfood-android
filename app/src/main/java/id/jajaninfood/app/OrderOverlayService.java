@@ -72,8 +72,18 @@ public class OrderOverlayService extends Service {
     }
 
     @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        // Keep the latest order so START_STICKY can restore the overlay if the
+        // device vendor removes the app task while the foreground service is active.
+        Log.w(TAG, "App task removed; keeping pending order for service recovery");
+        super.onTaskRemoved(rootIntent);
+    }
+
+    @Override
     public void onDestroy() {
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear().apply();
+        // Do not erase the pending order here. Android/MIUI may destroy and
+        // recreate a sticky service; onStartCommand(null) must be able to restore it.
+        Log.w(TAG, "Overlay service destroyed; pending order data retained for recovery");
         OrderOverlay.hide(this);
         stopForeground(true);
         super.onDestroy();
