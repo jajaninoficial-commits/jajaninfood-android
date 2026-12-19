@@ -23,6 +23,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.ScrollView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -42,6 +43,7 @@ public class IncomingOrderActivity extends Activity {
     private boolean driverCall;
     private Button acceptButton;
     private Button rejectButton;
+    private TextView assignmentDetails;
     private static final int TEAL = Color.rgb(0, 137, 128);
     private static final int YELLOW = Color.rgb(255, 205, 45);
     private static final String SUPABASE_URL = "https://shnwuyyrfqgmlsrccoqx.supabase.co";
@@ -94,6 +96,19 @@ public class IncomingOrderActivity extends Activity {
         dp.topMargin = dp(18);
         root.addView(detail, dp);
 
+        if (driverCall) {
+            assignmentDetails = text("Memuat alamat penjemputan dan tujuan...", 14, Color.WHITE, false);
+            assignmentDetails.setGravity(Gravity.START);
+            assignmentDetails.setPadding(dp(14), dp(14), dp(14), dp(14));
+            GradientDrawable infoShape = new GradientDrawable();
+            infoShape.setColor(Color.rgb(0, 112, 105));
+            infoShape.setCornerRadius(dp(14));
+            assignmentDetails.setBackground(infoShape);
+            LinearLayout.LayoutParams infoParams = matchWrap();
+            infoParams.topMargin = dp(18);
+            root.addView(assignmentDetails, infoParams);
+        }
+
         TextView hint = text(driverCall
                 ? "Terima tugas untuk melanjutkan proses pengantaran."
                 : "Periksa pesanan dan berikan respons melalui aplikasi mitra.", 13,
@@ -129,8 +144,66 @@ public class IncomingOrderActivity extends Activity {
             later.setOnClickListener(v -> closeCall());
         }
 
-        setContentView(root);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(root);
+        setContentView(scroll);
         startAlert();
+        if (driverCall) loadDriverDetails();
+    }
+
+    private void loadDriverDetails() {
+        new Thread(() -> {
+            String display;
+            try {
+                String token = getSharedPreferences("jajaninfood_auth", MODE_PRIVATE)
+                        .getString("access_token", "");
+                if (token.isEmpty()) throw new Exception("Buka aplikasi JAJANINfood dan login untuk memuat detail tugas.");
+                JSONObject payload = new JSONObject();
+                payload.put("p_order_id", orderId);
+                String raw = request(SUPABASE_URL + "/rest/v1/rpc/courier_get_assignment_detail",
+                        "POST", token, payload.toString());
+                JSONObject data = new JSONObject(raw);
+                StringBuilder text = new StringBuilder();
+                text.append("PESANAN ").append(data.optString("order_code", "-")).append("\\n\\n");
+                text.append("LOKASI PENJEMPUTAN\\n");
+                JSONArray stores = data.optJSONArray("pickup_stores");
+                if (stores != null && stores.length() > 0) {
+                    for (int i = 0; i < stores.length(); i++) {
+                        JSONObject store = stores.getJSONObject(i);
+                        text.append("• ").append(store.optString("store_name", "Toko")).append("\\n")
+                            .append(store.optString("address", "Alamat toko belum tersedia")).append("\\n");
+                    }
+                } else {
+                    text.append("Alamat toko belum tersedia.\\n");
+                }
+                text.append("\\nALAMAT TUJUAN\\n")
+                    .append(data.optString("customer_name", "Pelanggan")).append("\\n")
+                    .append(data.optString("customer_phone", "-")).append("\\n")
+                    .append(data.optString("delivery_address", "Alamat tujuan belum tersedia"));
+                double lat = data.optDouble("delivery_latitude", 0);
+                double lon = data.optDouble("delivery_longitude", 0);
+                if (lat != 0 || lon != 0) text.append("\\nKoordinat: ").append(lat).append(", ").append(lon);
+                text.append("\\n\\nPEMBAYARAN: ").append(data.optString("payment_method", "-"))
+                    .append("\\nTOTAL: Rp").append(data.optLong("total_amount", 0));
+                JSONArray items = data.optJSONArray("items");
+                if (items != null && items.length() > 0) {
+                    text.append("\\n\\nRINGKASAN BARANG");
+                    for (int i = 0; i < items.length(); i++) {
+                        JSONObject item = items.getJSONObject(i);
+                        text.append("\\n• ").append(item.optString("product_name", "Produk"))
+                            .append(" x").append(item.optInt("quantity", 1));
+                    }
+                }
+                display = text.toString();
+            } catch (Exception e) {
+                display = e.getMessage() == null ? "Detail tugas belum dapat dimuat." : e.getMessage();
+            }
+            final String result = display;
+            runOnUiThread(() -> {
+                if (assignmentDetails != null) assignmentDetails.setText(result);
+            });
+        }).start();
     }
 
     private void showRejectDialog() {
