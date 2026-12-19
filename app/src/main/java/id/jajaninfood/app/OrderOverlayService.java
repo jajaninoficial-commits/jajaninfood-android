@@ -39,7 +39,9 @@ public class OrderOverlayService extends Service {
 
         String title = intent.getStringExtra("order_title");
         String body = intent.getStringExtra("order_body");
-        Notification notification = new Notification.Builder(this, CHANNEL_ID)
+        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(this, CHANNEL_ID) : new Notification.Builder(this);
+        Notification notification = builder
                 .setSmallIcon(R.drawable.ic_stat_order)
                 .setContentTitle("JAJANINfood • Pesanan masuk")
                 .setContentText("Panel pesanan sedang aktif")
