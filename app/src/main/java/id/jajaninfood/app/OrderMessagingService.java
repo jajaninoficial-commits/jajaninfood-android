@@ -84,11 +84,9 @@ public class OrderMessagingService extends FirebaseMessagingService {
         PendingIntent fullScreen = PendingIntent.getActivity(this, requestCode, callIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        Intent openApp = new Intent(this, MainActivity.class);
-        openApp.putExtra("order_id", orderId);
-        openApp.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent content = PendingIntent.getActivity(this, requestCode + 1, openApp,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        // If Android/MIUI suppresses automatic full-screen launch, tapping the call
+        // notification must still open the incoming-order screen (not the home screen).
+        PendingIntent content = fullScreen;
 
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(this, CHANNEL_ID) : new Notification.Builder(this);
