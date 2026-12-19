@@ -51,5 +51,14 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Menampilkan panel panggilan pesanan masuk di atas aplikasi lain selama pesanan perlu ditangani." />
         </service>
+        <service
+            android:name=".FloatingMenuService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Menampilkan tombol menu cepat JAJANINfood yang dapat dipindahkan di atas aplikasi lain." />
+        </service>
     </application>
 </manifest>
