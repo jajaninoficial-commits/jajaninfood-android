@@ -114,6 +114,7 @@ public class MainActivity extends Activity {
                              + "})()";
                     view.evaluateJavascript(hideLegacyFloatingLogo, null);
                     registerPushTokenFromWebSession();
+                    startSupabaseSessionMonitor();
                     deliverIncomingOrderToWeb();
                     promptNotificationPermission();
                 }
@@ -303,6 +304,14 @@ public class MainActivity extends Activity {
 
     private final class StoreOverlayBridge {
         @JavascriptInterface
+        public void onSupabaseSession(String accessToken) {
+            if (accessToken == null || accessToken.trim().isEmpty()) return;
+            getSharedPreferences("jajaninfood_auth", MODE_PRIVATE).edit()
+                    .putString("access_token", accessToken).apply();
+            runOnUiThread(() -> syncMerchantFloatingMenuFromSession(accessToken));
+        }
+
+        @JavascriptInterface
         public void setStoreState(boolean storeActive, int visibleProductCount) {
             // The native Android panel is controlled by the authenticated merchant
             // session and Supabase store ownership, never by website UI state.
@@ -335,6 +344,21 @@ public class MainActivity extends Activity {
         } catch (RuntimeException e) {
             android.util.Log.w("JAJANINfoodMenu", "Unable to start merchant floating logo", e);
         }
+    }
+
+    private void startSupabaseSessionMonitor() {
+        if (webView == null) return;
+        // SPA login does not reload the page; watch localStorage for the new session.
+        String script = "(function(){if(window.__jajaninSessionMonitor)return;"
+                + "window.__jajaninSessionMonitor=true;var last='';"
+                + "function check(){try{for(var i=0;i<localStorage.length;i++){"
+                + "var k=localStorage.key(i);if(k&&k.endsWith('-auth-token')){"
+                + "var s=JSON.parse(localStorage.getItem(k)||'{}');"
+                + "if(s&&s.access_token&&s.access_token!==last){last=s.access_token;"
+                + "if(window.JAJANINfoodNative&&window.JAJANINfoodNative.onSupabaseSession)"
+                + "window.JAJANINfoodNative.onSupabaseSession(s.access_token);}}}"
+                + "catch(e){}}check();window.setInterval(check,1200);})()";
+        webView.evaluateJavascript(script, null);
     }
 
     private void registerPushTokenFromWebSession() {
