@@ -1,6 +1,8 @@
 package id.jajaninfood.app;
 
 import android.app.*;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.content.*;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
@@ -50,7 +52,19 @@ public class FloatingMenuService extends Service {
  private FrameLayout panelRoot;
  private FrameLayout logoWrap;
  private boolean panelExpanded=false;
+ private volatile boolean storeUpdateInFlight=false;
  private boolean panelOnRight=true, panelOnBottom=false;
+ private void addOrbitEffect(FrameLayout parent,int diameter){
+  FrameLayout orbit=new FrameLayout(this);
+  FrameLayout.LayoutParams op=new FrameLayout.LayoutParams(dp(diameter),dp(diameter),Gravity.CENTER);
+  View ring=new View(this);GradientDrawable ringBg=new GradientDrawable();ringBg.setShape(GradientDrawable.OVAL);ringBg.setColor(Color.TRANSPARENT);ringBg.setStroke(dp(2),Color.rgb(255,205,45));ring.setBackground(ringBg);
+  orbit.addView(ring,new FrameLayout.LayoutParams(-1,-1));
+  View dot=new View(this);GradientDrawable dotBg=new GradientDrawable();dotBg.setShape(GradientDrawable.OVAL);dotBg.setColor(Color.rgb(0,177,170));dot.setBackground(dotBg);
+  FrameLayout.LayoutParams dotP=new FrameLayout.LayoutParams(dp(5),dp(5),Gravity.TOP|Gravity.CENTER_HORIZONTAL);dotP.topMargin=dp(1);orbit.addView(dot,dotP);
+  parent.addView(orbit,op);
+  ObjectAnimator spin=ObjectAnimator.ofFloat(orbit,View.ROTATION,0f,360f);spin.setDuration(3200);spin.setRepeatCount(ValueAnimator.INFINITE);spin.setInterpolator(new LinearInterpolator());spin.start();
+  ValueAnimator pulse=ValueAnimator.ofFloat(.78f,1f);pulse.setDuration(1500);pulse.setRepeatMode(ValueAnimator.REVERSE);pulse.setRepeatCount(ValueAnimator.INFINITE);pulse.addUpdateListener(a->ring.setAlpha((Float)a.getAnimatedValue()));pulse.start();
+ }
  private int screenW(){android.util.DisplayMetrics m=new android.util.DisplayMetrics();if(Build.VERSION.SDK_INT>=30){android.graphics.Rect r=wm.getCurrentWindowMetrics().getBounds();return r.width();}wm.getDefaultDisplay().getMetrics(m);return m.widthPixels;}
  private int screenH(){android.util.DisplayMetrics m=new android.util.DisplayMetrics();if(Build.VERSION.SDK_INT>=30){android.graphics.Rect r=wm.getCurrentWindowMetrics().getBounds();return r.height();}wm.getDefaultDisplay().getMetrics(m);return m.heightPixels;}
  private void showBubble(){
@@ -101,7 +115,7 @@ public class FloatingMenuService extends Service {
   logoWrap=new FrameLayout(this);
   GradientDrawable logoBack=new GradientDrawable();logoBack.setShape(GradientDrawable.OVAL);logoBack.setColor(Color.rgb(0,151,145));logoBack.setStroke(dp(3),Color.rgb(255,196,0));logoWrap.setBackground(logoBack);logoWrap.setElevation(dp(18));
   ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(26),dp(26),Gravity.CENTER);logoWrap.addView(logo,lp);logo.setContentDescription("Logo resmi JAJANINfood");
+  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(26),dp(26),Gravity.CENTER);logoWrap.addView(logo,lp);logo.setContentDescription("Logo resmi JAJANINfood");addOrbitEffect(logoWrap,dp(36));
   int panelW=dp(252),logoSize=dp(48),overlap=dp(13);
   FrameLayout.LayoutParams menuP;
   FrameLayout.LayoutParams logoP;
@@ -141,7 +155,7 @@ public class FloatingMenuService extends Service {
   int sw=screenW(),sh=screenH(),ax=pref.getInt("bubble_left",sw-dp(54)),ay=pref.getInt("bubble_top",dp(220));
   ax=Math.max(dp(24),Math.min(ax,sw-dp(24)));ay=Math.max(dp(24),Math.min(ay,sh-dp(24)));
   FrameLayout bubble=new FrameLayout(this);GradientDrawable outer=new GradientDrawable();outer.setShape(GradientDrawable.OVAL);outer.setColor(Color.rgb(0,151,145));outer.setStroke(dp(3),Color.rgb(255,196,0));bubble.setBackground(outer);bubble.setElevation(dp(12));
-  ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);bubble.addView(logo,new FrameLayout.LayoutParams(dp(27),dp(27),Gravity.CENTER));logo.setContentDescription("Logo resmi JAJANINfood");
+  ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);bubble.addView(logo,new FrameLayout.LayoutParams(dp(27),dp(27),Gravity.CENTER));logo.setContentDescription("Logo resmi JAJANINfood");addOrbitEffect(bubble,dp(36));
   root=bubble;int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
   params=new WindowManager.LayoutParams(dp(48),dp(48),type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
   params.gravity=Gravity.TOP|Gravity.LEFT;params.x=ax-dp(24);params.y=ay-dp(24);
@@ -205,9 +219,30 @@ public class FloatingMenuService extends Service {
   if(panelRoot!=null){for(int i=0;i<panelRoot.getChildCount();i++){View v=panelRoot.getChildAt(i);if(v instanceof LinearLayout){View g=((LinearLayout)v).getChildAt(2);if(g instanceof GridLayout&&((GridLayout)g).getChildCount()>0){View first=((GridLayout)g).getChildAt(0);if(first instanceof FrameLayout){View badge=((FrameLayout)first).getChildAt(1);if(badge instanceof TextView)((TextView)badge).setText(String.valueOf(count));}}}}}
   if(stateText!=null)stateText.setText(storeOpen?"●  TOKO BUKA":"●  TOKO TUTUP");
  }
- private void setStoreOpen(boolean open){if(storeId.isEmpty()){Toast.makeText(this,"Data toko belum termuat. Buka aplikasi utama lalu coba lagi.",Toast.LENGTH_LONG).show();refreshOrders();return;}
-  toggleButton.setEnabled(false);new Thread(()->{try{JSONObject body=new JSONObject();body.put("p_store_id",storeId);body.put("p_is_open",open);request("POST","/rest/v1/rpc/seller_set_store_open",body.toString(),getToken());new Handler(Looper.getMainLooper()).post(()->{storeOpen=open;stateText.setText(open?"STATUS TOKO: BUKA":"STATUS TOKO: TUTUP");toggleButton.setText(open?"TUTUP TOKO":"BUKA TOKO");toggleButton.setEnabled(true);Toast.makeText(this,open?"Toko berhasil dibuka":"Toko berhasil ditutup",Toast.LENGTH_SHORT).show();if(!open){removeBubble();}});}
-  catch(Exception e){new Handler(Looper.getMainLooper()).post(()->{toggleButton.setEnabled(true);Toast.makeText(this,"Status toko gagal diubah: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
+ private void setStoreOpen(boolean open){
+  if(storeUpdateInFlight)return;
+  if(storeId.isEmpty()){Toast.makeText(this,"Data toko belum termuat. Buka aplikasi utama lalu coba lagi.",Toast.LENGTH_LONG).show();refreshOrders();return;}
+  storeUpdateInFlight=true;
+  if(toggleButton!=null){toggleButton.setEnabled(false);toggleButton.setText("MENYIMPAN...");}
+  new Thread(()->{try{
+   String token=getToken();if(token.isEmpty())throw new Exception("Sesi login tidak ditemukan. Silakan login ulang di aplikasi.");
+   JSONObject body=new JSONObject();body.put("p_store_id",storeId);body.put("p_is_open",open);
+   String response=request("POST","/rest/v1/rpc/seller_set_store_open",body.toString(),token);
+   boolean confirmed=Boolean.parseBoolean(response.trim());
+   if(confirmed!=open)throw new Exception("Server belum mengonfirmasi perubahan status toko.");
+   new Handler(Looper.getMainLooper()).post(()->{
+    storeUpdateInFlight=false;storeOpen=confirmed;
+    if(stateText!=null)stateText.setText(confirmed?"●  TOKO BUKA":"●  TOKO TUTUP");
+    if(toggleButton!=null){toggleButton.setText(confirmed?"TUTUP TOKO":"BUKA TOKO");toggleButton.setEnabled(true);}
+    Toast.makeText(this,confirmed?"Toko berhasil dibuka":"Toko berhasil ditutup",Toast.LENGTH_SHORT).show();
+    if(!confirmed)removeBubble();else if(root==null)showCollapsedBubble();
+    refreshOrders();
+   });
+  }catch(Exception e){Log.e(TAG,"Failed to update store open status",e);new Handler(Looper.getMainLooper()).post(()->{
+    storeUpdateInFlight=false;
+    if(toggleButton!=null){toggleButton.setEnabled(true);toggleButton.setText(storeOpen?"TUTUP TOKO":"BUKA TOKO");}
+    Toast.makeText(this,"Status toko gagal diubah: "+e.getMessage(),Toast.LENGTH_LONG).show();
+   });}}).start();
  }
  private String getToken(){return getSharedPreferences("jajaninfood_auth",MODE_PRIVATE).getString("access_token","");}
  private String request(String method,String path,String body,String token)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(SUPABASE+path).openConnection();try{c.setRequestMethod(method);c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestProperty("apikey",API_KEY);c.setRequestProperty("Authorization","Bearer "+token);c.setRequestProperty("Content-Type","application/json");if(body!=null){c.setDoOutput(true);try(OutputStream o=c.getOutputStream()){o.write(body.getBytes(StandardCharsets.UTF_8));}}int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[2048];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);String result=new String(out.toByteArray(),StandardCharsets.UTF_8);if(code<200||code>=300)throw new Exception(result);return result;}finally{c.disconnect();}}
