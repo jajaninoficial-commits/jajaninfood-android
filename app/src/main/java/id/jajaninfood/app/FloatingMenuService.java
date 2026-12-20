@@ -48,7 +48,7 @@ public class FloatingMenuService extends Service {
  private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
  private Button button(String s,int color,int fg){Button b=new Button(this);b.setText(s);b.setTextSize(12);b.setAllCaps(false);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setTextColor(fg);b.setBackground(bg(color,0));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(43));p.topMargin=dp(5);b.setLayoutParams(p);return b;}
  private FrameLayout panelRoot;
- private View logoWrap;
+ private FrameLayout logoWrap;
  private boolean panelExpanded=false;
  private boolean panelOnRight=true, panelOnBottom=false;
  private int screenW(){android.util.DisplayMetrics m=new android.util.DisplayMetrics();if(Build.VERSION.SDK_INT>=30){android.graphics.Rect r=wm.getCurrentWindowMetrics().getBounds();return r.width();}wm.getDefaultDisplay().getMetrics(m);return m.widthPixels;}
