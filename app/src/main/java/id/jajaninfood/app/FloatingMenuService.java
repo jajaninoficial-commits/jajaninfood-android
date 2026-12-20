@@ -20,13 +20,13 @@ import java.nio.charset.StandardCharsets;
 public class FloatingMenuService extends Service {
  private static final String TAG="JAJANINfoodMenu", CHANNEL_ID="jajaninfood_floating_menu";
  private static final String SUPABASE="https://shnwuyyrfqgmlsrccoqx.supabase.co";
- private static final String API_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNobnd1eXlyZnFnbWxzcmNjb3F4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3MjQxMTEsImV4cCI6MjEwOTMwMDExMX0.nF3_Na-dnM5_DwCTeC6IIyUL0dkKeysebPly8U5VcIE";
+ private static final String API_KEY=MainActivity.SUPABASE_ANON_KEY;
  private static final int NOTIFICATION_ID=7302;
  private final Handler refreshHandler=new Handler(Looper.getMainLooper());
  private final Runnable refreshTask=new Runnable(){@Override public void run(){if(root!=null){refreshOrders();refreshHandler.postDelayed(this,30000);}}};
  private WindowManager wm; private View root; private WindowManager.LayoutParams params;
  private LinearLayout menu, detail; private TextView stateText, countsText; private Button toggleButton;
- private String storeId="",storeName="Toko Mitra"; private boolean storeOpen=true;
+ private String storeId="",storeName="Toko Mitra"; private boolean storeOpen=false;
  private JSONArray orders=new JSONArray();
  private static final String PREFS="jajaninfood_floating_menu",KEY_X="bubble_x",KEY_Y="bubble_y";
  @Override public void onCreate(){super.onCreate();createChannel();}
@@ -35,7 +35,7 @@ public class FloatingMenuService extends Service {
   Intent launch=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
   PendingIntent pi=PendingIntent.getActivity(this,7302,launch,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL_ID):new Notification.Builder(this);
-  try{startForeground(NOTIFICATION_ID,b.setSmallIcon(R.drawable.ic_stat_order).setContentTitle("JAJANINfood • Menu Mitra").setContentText("Ketuk logo J untuk membuka panel kontrol mengambang.").setContentIntent(pi).setOngoing(true).setCategory(Notification.CATEGORY_SERVICE).build());showBubble();}
+  try{startForeground(NOTIFICATION_ID,b.setSmallIcon(R.drawable.ic_stat_order).setContentTitle("JAJANINfood • Menu Mitra").setContentText("Menyiapkan logo toko mitra…").setContentIntent(pi).setOngoing(true).setCategory(Notification.CATEGORY_SERVICE).build());}
   catch(RuntimeException e){Log.e(TAG,"Floating panel failed",e);stopSelf(startId);return START_NOT_STICKY;}
   refreshOrders();
   refreshHandler.removeCallbacks(refreshTask);
@@ -64,12 +64,12 @@ public class FloatingMenuService extends Service {
   menu.setVisibility(View.GONE);
   // Existing launcher image is reused; a rotating yellow ring is drawn around it.
   FrameLayout logoWrap=new FrameLayout(this);ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-  GradientDrawable ring=new GradientDrawable();ring.setShape(GradientDrawable.OVAL);ring.setColor(Color.TRANSPARENT);ring.setStroke(dp(4),Color.rgb(255,196,0));
-  View ringView=new View(this);ringView.setBackground(ring);FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(dp(64),dp(64));logoWrap.addView(ringView,rp);
-  RotateAnimation spin=new RotateAnimation(0,360,Animation.RELATIVE_TO_SELF,.5f,Animation.RELATIVE_TO_SELF,.5f);spin.setDuration(5000);spin.setRepeatCount(Animation.INFINITE);ringView.startAnimation(spin);
-  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(54),dp(54),Gravity.CENTER);logoWrap.addView(logo,lp);logo.setContentDescription("Logo resmi JAJANINfood");
+  GradientDrawable ring=new GradientDrawable();ring.setShape(GradientDrawable.OVAL);ring.setColor(Color.TRANSPARENT);ring.setStroke(dp(3),Color.rgb(255,196,0));
+  View ringView=new View(this);ringView.setBackground(ring);FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(dp(54),dp(54));logoWrap.addView(ringView,rp);
+  RotateAnimation spin=new RotateAnimation(0,360,Animation.RELATIVE_TO_SELF,.5f,Animation.RELATIVE_TO_SELF,.5f);spin.setDuration(4200);spin.setRepeatCount(Animation.INFINITE);ringView.startAnimation(spin);
+  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.CENTER);logoWrap.addView(logo,lp);logo.setContentDescription("Logo resmi JAJANINfood");
   column.addView(menu,new LinearLayout.LayoutParams(dp(238),-2));LinearLayout.LayoutParams detailP=new LinearLayout.LayoutParams(dp(238),-2);detailP.topMargin=dp(6);column.addView(detail,detailP);
-  LinearLayout.LayoutParams logoP=new LinearLayout.LayoutParams(dp(68),dp(68));logoP.topMargin=dp(7);column.addView(logoWrap,logoP);root=column;
+  LinearLayout.LayoutParams logoP=new LinearLayout.LayoutParams(dp(58),dp(58));logoP.topMargin=dp(7);column.addView(logoWrap,logoP);root=column;
   int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
   params=new WindowManager.LayoutParams(-2,-2,type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
   params.gravity=Gravity.TOP|Gravity.END;android.content.SharedPreferences pref=getSharedPreferences(PREFS,MODE_PRIVATE);params.x=pref.getInt(KEY_X,dp(12));params.y=pref.getInt(KEY_Y,dp(220));clamp();
@@ -92,16 +92,16 @@ public class FloatingMenuService extends Service {
   if(shown==0)detail.addView(text("Belum ada pesanan pada kategori ini.",11,Color.GRAY,false));
   Button back=button("KEMBALI",Color.rgb(0,137,128),Color.WHITE);detail.addView(back);back.setOnClickListener(v->detail.setVisibility(View.GONE));
  }
- private void refreshOrders(){new Thread(()->{try{String token=getSharedPreferences("jajaninfood_auth",MODE_PRIVATE).getString("access_token","");if(token.isEmpty())return;String raw=request("POST","/rest/v1/rpc/seller_my_order_calls_v2","{}",token);JSONArray arr=new JSONArray(raw);String id="",name="Toko Mitra";boolean open=true;
+ private void refreshOrders(){new Thread(()->{try{String token=getSharedPreferences("jajaninfood_auth",MODE_PRIVATE).getString("access_token","");if(token.isEmpty()){new Handler(Looper.getMainLooper()).post(this::stopSelf);return;}String raw=request("POST","/rest/v1/rpc/seller_my_order_calls_v2","{}",token);JSONArray arr=new JSONArray(raw);String id="",name="Toko Mitra";boolean open=false;
   String userRaw=request("GET","/auth/v1/user",null,token);String owner=new JSONObject(userRaw).optString("id","");
   if(!owner.isEmpty()){String storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&owner_id=eq."+owner+"&limit=1",null,token);JSONArray stores=new JSONArray(storesRaw);if(stores.length()>0){JSONObject st=stores.getJSONObject(0);id=st.optString("id","");name=st.optString("store_name",name);open=st.optBoolean("is_open",false);}}
-  if(id.isEmpty()&&arr.length()>0){JSONObject first=arr.optJSONObject(0);id=first.optString("store_id","");name=first.optString("store_name",name);}
-  final String sid=id,sname=name;final boolean isOpen=open;new Handler(Looper.getMainLooper()).post(()->{if(root==null||stateText==null||toggleButton==null)return;orders=arr;if(!sid.isEmpty())storeId=sid;storeName=sname;storeOpen=isOpen;stateText.setText(isOpen?"STATUS TOKO: BUKA":"STATUS TOKO: TUTUP");toggleButton.setText(isOpen?"TUTUP TOKO":"BUKA TOKO");updateCounts();});}catch(Exception e){Log.w(TAG,"Cannot refresh seller orders",e);}}).start();}
+  if(id.isEmpty()){new Handler(Looper.getMainLooper()).post(this::stopSelf);return;}
+  final String sid=id,sname=name;final boolean isOpen=open;new Handler(Looper.getMainLooper()).post(()->{orders=arr;storeId=sid;storeName=sname;storeOpen=isOpen;if(isOpen){if(root==null)showBubble();if(stateText!=null)stateText.setText("STATUS TOKO: BUKA");if(toggleButton!=null)toggleButton.setText("TUTUP TOKO");updateCounts();}else{removeBubble();stopSelf();}});}catch(Exception e){Log.w(TAG,"Cannot refresh seller orders",e);new Handler(Looper.getMainLooper()).post(this::stopSelf);}}).start();}
  private void updateCounts(){int[] c=new int[4];for(int i=0;i<orders.length();i++){JSONObject o=orders.optJSONObject(i);if(o==null)continue;String f=o.optString("fulfillment_status",""),s=o.optString("order_status","");if("pending".equals(f))c[0]++;else if("accepted".equals(f)||"preparing".equals(f)||"ready".equals(f))c[1]++;else if("completed".equals(f)||"completed".equals(s))c[2]++;else if("rejected".equals(f)||"cancelled".equals(f)||"cancelled".equals(s))c[3]++;}
   String[] titles={"PESANAN MASUK","PESANAN DIPROSES","PESANAN SELESAI","RIWAYAT PESANAN"};for(int i=0;i<menu.getChildCount();i++){View v=menu.getChildAt(i);if(v instanceof LinearLayout&&v.getTag() instanceof TextView){TextView t=(TextView)v.getTag();String old=t.getText().toString();for(int k=0;k<4;k++)if(old.startsWith(titles[k]))t.setText(titles[k]+"     "+c[k]);}}
  }
  private void setStoreOpen(boolean open){if(storeId.isEmpty()){Toast.makeText(this,"Data toko belum termuat. Buka aplikasi utama lalu coba lagi.",Toast.LENGTH_LONG).show();refreshOrders();return;}
-  toggleButton.setEnabled(false);new Thread(()->{try{JSONObject body=new JSONObject();body.put("p_store_id",storeId);body.put("p_is_open",open);request("POST","/rest/v1/rpc/seller_set_store_open",body.toString(),getToken());new Handler(Looper.getMainLooper()).post(()->{storeOpen=open;stateText.setText(open?"STATUS TOKO: BUKA":"STATUS TOKO: TUTUP");toggleButton.setText(open?"TUTUP TOKO":"BUKA TOKO");toggleButton.setEnabled(true);Toast.makeText(this,open?"Toko berhasil dibuka":"Toko berhasil ditutup",Toast.LENGTH_SHORT).show();});}
+  toggleButton.setEnabled(false);new Thread(()->{try{JSONObject body=new JSONObject();body.put("p_store_id",storeId);body.put("p_is_open",open);request("POST","/rest/v1/rpc/seller_set_store_open",body.toString(),getToken());new Handler(Looper.getMainLooper()).post(()->{storeOpen=open;stateText.setText(open?"STATUS TOKO: BUKA":"STATUS TOKO: TUTUP");toggleButton.setText(open?"TUTUP TOKO":"BUKA TOKO");toggleButton.setEnabled(true);Toast.makeText(this,open?"Toko berhasil dibuka":"Toko berhasil ditutup",Toast.LENGTH_SHORT).show();if(!open){removeBubble();stopSelf();}});}
   catch(Exception e){new Handler(Looper.getMainLooper()).post(()->{toggleButton.setEnabled(true);Toast.makeText(this,"Status toko gagal diubah: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
  }
  private String getToken(){return getSharedPreferences("jajaninfood_auth",MODE_PRIVATE).getString("access_token","");}
