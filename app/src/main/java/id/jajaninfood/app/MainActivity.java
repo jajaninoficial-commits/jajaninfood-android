@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
     private static final int OVERLAY_SETTINGS_REQUEST = 4104;
     private static final int FULL_SCREEN_SETTINGS_REQUEST = 4105;
     private int specialPermissionStep = 0;
+    private boolean permissionWizardStartedThisSession = false;
     private String pendingOrderId;
 
     @Override
@@ -227,19 +228,27 @@ public class MainActivity extends Activity {
     }
 
     private void promptNotificationPermission() {
-        if (Build.VERSION.SDK_INT < 33) {
-            promptCallPermissions();
-            return;
-        }
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+        if (permissionWizardStartedThisSession || isFinishing()) return;
+        permissionWizardStartedThisSession = true;
+        new AlertDialog.Builder(this)
+            .setTitle("Pengaturan izin JAJANINfood")
+            .setMessage("Agar pesanan tidak terlewat, mari aktifkan izin yang dibutuhkan aplikasi.\\n\\n1. Notifikasi pesanan masuk\\n2. Panggilan pesanan layar penuh\\n3. Logo dan menu mengambang saat Anda membuka aplikasi lain\\n\\nSetiap izin akan diperiksa dan Anda dapat mengaktifkannya melalui Pengaturan Android.")
+            .setNegativeButton("NANTI", (d, w) -> { })
+            .setPositiveButton("MULAI", (d, w) -> requestNotificationPermissionStep())
+            .show();
+    }
+
+    private void requestNotificationPermissionStep() {
+        if (Build.VERSION.SDK_INT < 33 ||
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
             promptCallPermissions();
             return;
         }
         if (shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
             new AlertDialog.Builder(this)
-                .setTitle("Izinkan notifikasi pesanan")
-                .setMessage("JAJANINfood perlu izin notifikasi agar pesanan baru tetap dapat diberitahukan saat aplikasi tidak sedang dibuka.")
-                .setNegativeButton("NANTI", (d, w) -> { })
+                .setTitle("1. Izinkan notifikasi pesanan")
+                .setMessage("Notifikasi diperlukan agar informasi pesanan baru tetap muncul ketika JAJANINfood tidak sedang dibuka.")
+                .setNegativeButton("LEWATI", (d, w) -> promptCallPermissions())
                 .setPositiveButton("IZINKAN", (d, w) ->
                     requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 4103))
                 .show();
@@ -256,7 +265,7 @@ public class MainActivity extends Activity {
             if (nm != null && !nm.canUseFullScreenIntent()) {
                 specialPermissionStep = 1;
                 new AlertDialog.Builder(this)
-                    .setTitle("Aktifkan panggilan pesanan")
+                    .setTitle("2. Aktifkan panggilan pesanan layar penuh")
                     .setMessage("Agar panggilan pesanan dapat muncul memenuhi layar saat aplikasi lain dibuka atau layar terkunci, izinkan JAJANINfood menampilkan notifikasi layar penuh.")
                     .setNegativeButton("NANTI", (d, w) -> { specialPermissionStep = 2; promptCallPermissions(); })
                     .setPositiveButton("AKTIFKAN", (d, w) -> {
@@ -272,9 +281,9 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 23 && specialPermissionStep == 2 && !Settings.canDrawOverlays(this)) {
             specialPermissionStep = 3;
             new AlertDialog.Builder(this)
-                .setTitle("Aktifkan layar mengambang")
+                .setTitle("3. Aktifkan layar mengambang")
                 .setMessage("Izinkan JAJANINfood tampil di atas aplikasi lain agar pemberitahuan pesanan terlihat saat Anda membuka WhatsApp, YouTube, atau aplikasi lain.")
-                .setNegativeButton("NANTI", (d, w) -> specialPermissionStep = 4)
+                .setNegativeButton("LEWATI", (d, w) -> { specialPermissionStep = 4; showPermissionWizardSummary(); })
                 .setPositiveButton("AKTIFKAN", (d, w) -> {
                     try {
                         startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -282,6 +291,31 @@ public class MainActivity extends Activity {
                     } catch (Exception e) { specialPermissionStep = 4; }
                 }).show();
         }
+    }
+
+        if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) {
+            showPermissionWizardSummary();
+        }
+    }
+
+    private void showPermissionWizardSummary() {
+        boolean notifications = Build.VERSION.SDK_INT < 33 ||
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        boolean fullScreen = Build.VERSION.SDK_INT < 34 || (manager != null && manager.canUseFullScreenIntent());
+        boolean overlay = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
+        String message = "Status izin JAJANINfood saat ini:\\n\\n"
+                + "Notifikasi: " + (notifications ? "AKTIF" : "BELUM AKTIF") + "\\n"
+                + "Panggilan layar penuh: " + (fullScreen ? "AKTIF" : "BELUM AKTIF") + "\\n"
+                + "Layar mengambang: " + (overlay ? "AKTIF" : "BELUM AKTIF") + "\\n\\n"
+                + "Izin yang belum aktif dapat diubah kapan saja melalui Pengaturan Android > Aplikasi > JAJANINfood > Izin atau Akses khusus.";
+        new AlertDialog.Builder(this)
+                .setTitle("Pemeriksaan izin selesai")
+                .setMessage(message)
+                .setPositiveButton("SELESAI", (d, w) -> {
+                    if (overlay) syncFloatingMenuFromSavedStoreState();
+                })
+                .show();
     }
 
     private void syncFloatingMenuFromSavedStoreState() {
@@ -461,6 +495,7 @@ public class MainActivity extends Activity {
                         settings.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
                         startActivity(settings);
                     }).show();
+                promptCallPermissions();
             }
         } else if (requestCode == LOCATION_PERMISSION_REQUEST && pendingLocationCallback != null) {
             boolean granted = hasLocationPermission();
@@ -484,6 +519,7 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "Layar mengambang JAJANINfood aktif.", Toast.LENGTH_SHORT).show();
                 syncFloatingMenuFromSavedStoreState();
             }
+            showPermissionWizardSummary();
         }
         if (requestCode == FILE_CHOOSER_REQUEST && pendingFileCallback != null) {
             Uri[] result = resultCode == RESULT_OK && data != null
