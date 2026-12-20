@@ -57,10 +57,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // Disable and remove the previous floating merchant bubble while rebuilding it separately.
-        stopService(new Intent(this, FloatingMenuService.class));
-        getSharedPreferences("jajaninfood_store_state", MODE_PRIVATE).edit()
-                .putBoolean("floating_menu_enabled", false).apply();
+        // The native merchant bubble is started only after the signed-in store is verified as open.
         OrderMessagingService.createNotificationChannel(this);
         getWindow().setStatusBarColor(Color.rgb(0, 137, 128));
         getWindow().setNavigationBarColor(Color.rgb(0, 105, 98));
@@ -114,10 +111,7 @@ public class MainActivity extends Activity {
                             + "s.textContent='#jajanin-floating-store-panel,#jajanin-floating-merchant-menu{display:none!important;visibility:hidden!important;pointer-events:none!important}';"
                             + "(document.head||document.documentElement).appendChild(s);"
                             + "}"
-                            + "['jajanin-floating-store-panel','jajanin-floating-merchant-menu','jajanin-side-shortcut'].forEach(function(k){"
-                            + "var e=document.getElementById(k);if(e){e.style.setProperty('display','none','important');e.setAttribute('aria-hidden','true');}"
-                            + "});"
-                            + "})()";
+                             + "})()";
                     view.evaluateJavascript(hideLegacyFloatingLogo, null);
                     registerPushTokenFromWebSession();
                     deliverIncomingOrderToWeb();
@@ -290,14 +284,14 @@ public class MainActivity extends Activity {
     }
 
     private void syncFloatingMenuFromSavedStoreState() {
-        // The old floating bubble is intentionally disabled during the rebuild.
-        stopFloatingMenu();
+        String token = getSharedPreferences("jajaninfood_auth", MODE_PRIVATE)
+                .getString("access_token", "");
+        if (!token.isEmpty()) syncMerchantFloatingMenuFromSession(token);
     }
 
     private void setFloatingMenuEnabled(boolean enabled) {
-        getSharedPreferences("jajaninfood_store_state", MODE_PRIVATE).edit()
-                .putBoolean("floating_menu_enabled", false).apply();
-        stopFloatingMenu();
+        if (enabled) syncFloatingMenuFromSavedStoreState();
+        else stopFloatingMenu();
     }
 
     private void stopFloatingMenu() {
@@ -318,21 +312,29 @@ public class MainActivity extends Activity {
     }
 
     private void syncMerchantFloatingMenuFromSession(String accessToken) {
-        // Do not start the old overlay while the floating menu is being rebuilt.
-        getSharedPreferences("jajaninfood_store_state", MODE_PRIVATE).edit()
-                .putBoolean("floating_menu_enabled", false).apply();
-        stopFloatingMenu();
+        if (accessToken == null || accessToken.trim().isEmpty()) {
+            stopFloatingMenu();
+            return;
+        }
+        getSharedPreferences("jajaninfood_auth", MODE_PRIVATE).edit()
+                .putString("access_token", accessToken).apply();
+        startFloatingMenuIfAllowed();
     }
 
     private void setNativeMerchantPanelEnabled(boolean enabled) {
-        getSharedPreferences("jajaninfood_store_state", MODE_PRIVATE).edit()
-                .putBoolean("floating_menu_enabled", false).apply();
-        stopFloatingMenu();
+        if (enabled) startFloatingMenuIfAllowed();
+        else stopFloatingMenu();
     }
 
     private void startFloatingMenuIfAllowed() {
-        // Intentionally disabled. Incoming-order call services remain independent.
-        stopFloatingMenu();
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) return;
+        Intent service = new Intent(this, FloatingMenuService.class);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service);
+            else startService(service);
+        } catch (RuntimeException e) {
+            android.util.Log.w("JAJANINfoodMenu", "Unable to start merchant floating logo", e);
+        }
     }
 
     private void registerPushTokenFromWebSession() {
