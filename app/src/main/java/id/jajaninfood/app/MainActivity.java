@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
                             + "var id='jajanin-disable-floating-logo';"
                             + "if(!document.getElementById(id)){"
                             + "var s=document.createElement('style');s.id=id;"
-                            + "s.textContent='#jajanin-floating-store-panel,#jajanin-floating-merchant-menu,#jajanin-side-shortcut{display:none!important;visibility:hidden!important;pointer-events:none!important}';"
+                            + "s.textContent='#jajanin-floating-store-panel,#jajanin-floating-merchant-menu{display:none!important;visibility:hidden!important;pointer-events:none!important}';"
                             + "(document.head||document.documentElement).appendChild(s);"
                             + "}"
                             + "['jajanin-floating-store-panel','jajanin-floating-merchant-menu','jajanin-side-shortcut'].forEach(function(k){"
