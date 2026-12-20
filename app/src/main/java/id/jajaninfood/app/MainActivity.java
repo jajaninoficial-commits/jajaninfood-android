@@ -232,7 +232,7 @@ public class MainActivity extends Activity {
         permissionWizardStartedThisSession = true;
         new AlertDialog.Builder(this)
             .setTitle("Pengaturan izin JAJANINfood")
-            .setMessage("Agar pesanan tidak terlewat, mari aktifkan izin yang dibutuhkan aplikasi.\\n\\n1. Notifikasi pesanan masuk\\n2. Panggilan pesanan layar penuh\\n3. Logo dan menu mengambang saat Anda membuka aplikasi lain\\n\\nSetiap izin akan diperiksa dan Anda dapat mengaktifkannya melalui Pengaturan Android.")
+            .setMessage("Agar pesanan tidak terlewat, mari aktifkan izin yang dibutuhkan aplikasi.\n\n1. Notifikasi pesanan masuk\n2. Panggilan pesanan layar penuh\n3. Logo dan menu mengambang saat Anda membuka aplikasi lain\n\nSetiap izin akan diperiksa dan Anda dapat mengaktifkannya melalui Pengaturan Android.")
             .setNegativeButton("NANTI", (d, w) -> { })
             .setPositiveButton("MULAI", (d, w) -> requestNotificationPermissionStep())
             .show();
@@ -288,7 +288,7 @@ public class MainActivity extends Activity {
                     try {
                         startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                                 Uri.parse("package:" + getPackageName())), OVERLAY_SETTINGS_REQUEST);
-                    } catch (Exception e) { specialPermissionStep = 4; }
+                    } catch (Exception e) { specialPermissionStep = 4; showPermissionWizardSummary(); }
                 }).show();
         }
         if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) {
@@ -302,10 +302,10 @@ public class MainActivity extends Activity {
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         boolean fullScreen = Build.VERSION.SDK_INT < 34 || (manager != null && manager.canUseFullScreenIntent());
         boolean overlay = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
-        String message = "Status izin JAJANINfood saat ini:\\n\\n"
-                + "Notifikasi: " + (notifications ? "AKTIF" : "BELUM AKTIF") + "\\n"
-                + "Panggilan layar penuh: " + (fullScreen ? "AKTIF" : "BELUM AKTIF") + "\\n"
-                + "Layar mengambang: " + (overlay ? "AKTIF" : "BELUM AKTIF") + "\\n\\n"
+        String message = "Status izin JAJANINfood saat ini:\n\n"
+                + "Notifikasi: " + (notifications ? "AKTIF" : "BELUM AKTIF") + "\n"
+                + "Panggilan layar penuh: " + (fullScreen ? "AKTIF" : "BELUM AKTIF") + "\n"
+                + "Layar mengambang: " + (overlay ? "AKTIF" : "BELUM AKTIF") + "\n\n"
                 + "Izin yang belum aktif dapat diubah kapan saja melalui Pengaturan Android > Aplikasi > JAJANINfood > Izin atau Akses khusus.";
         new AlertDialog.Builder(this)
                 .setTitle("Pemeriksaan izin selesai")
@@ -484,15 +484,7 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "Notifikasi pesanan JAJANINfood diizinkan.", Toast.LENGTH_SHORT).show();
                 promptCallPermissions();
             } else {
-                new AlertDialog.Builder(this)
-                    .setTitle("Notifikasi belum diizinkan")
-                    .setMessage("Tanpa izin notifikasi, pemberitahuan pesanan baru mungkin tidak muncul saat Anda berada di aplikasi lain.")
-                    .setNegativeButton("NANTI", (d, w) -> { })
-                    .setPositiveButton("BUKA PENGATURAN", (d, w) -> {
-                        Intent settings = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-                        settings.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
-                        startActivity(settings);
-                    }).show();
+                Toast.makeText(this, "Notifikasi belum diizinkan. Anda masih dapat melanjutkan pengaturan panggilan dan layar mengambang.", Toast.LENGTH_LONG).show();
                 promptCallPermissions();
             }
         } else if (requestCode == LOCATION_PERMISSION_REQUEST && pendingLocationCallback != null) {
