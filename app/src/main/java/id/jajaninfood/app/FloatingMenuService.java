@@ -62,6 +62,7 @@ public class FloatingMenuService extends Service {
   anchorX=Math.max(dp(8),Math.min(anchorX,sw-dp(48)));
   anchorY=Math.max(dp(8),Math.min(anchorY,sh-dp(48)));
   panelOnRight=anchorX>sw/2;panelOnBottom=anchorY>sh/2;
+  boolean verticalPanel=Math.min(anchorY,sh-anchorY)<Math.min(anchorX,sw-anchorX);
 
   panelRoot=new FrameLayout(this);
   menu=new LinearLayout(this);menu.setOrientation(LinearLayout.VERTICAL);
@@ -105,11 +106,11 @@ public class FloatingMenuService extends Service {
   FrameLayout.LayoutParams menuP;
   FrameLayout.LayoutParams logoP;
   int rootW,rootH;
-  if(anchorX>sw/2){
+  if(!verticalPanel&&anchorX>sw/2){
    rootW=panelW+logoSize-overlap;rootH=dp(276);
    menuP=new FrameLayout.LayoutParams(panelW,-2,panelOnBottom?(Gravity.LEFT|Gravity.BOTTOM):(Gravity.LEFT|Gravity.TOP));
    logoP=new FrameLayout.LayoutParams(logoSize,logoSize,panelOnBottom?(Gravity.RIGHT|Gravity.BOTTOM):(Gravity.RIGHT|Gravity.TOP));
-  }else if(anchorX<sw/2){
+  }else if(!verticalPanel){
    rootW=panelW+logoSize-overlap;rootH=dp(276);
    menuP=new FrameLayout.LayoutParams(panelW,-2,panelOnBottom?(Gravity.RIGHT|Gravity.BOTTOM):(Gravity.RIGHT|Gravity.TOP));
    logoP=new FrameLayout.LayoutParams(logoSize,logoSize,panelOnBottom?(Gravity.LEFT|Gravity.BOTTOM):(Gravity.LEFT|Gravity.TOP));
@@ -123,7 +124,7 @@ public class FloatingMenuService extends Service {
   int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
   params=new WindowManager.LayoutParams(-2,-2,type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
   params.gravity=Gravity.TOP|Gravity.LEFT;
-  if(anchorX>sw/2)params.x=Math.max(0,anchorX-rootW+dp(24));else params.x=Math.max(0,anchorX-dp(24));
+  if(verticalPanel)params.x=Math.max(0,anchorX-rootW/2);else if(anchorX>sw/2)params.x=Math.max(0,anchorX-rootW+dp(24));else params.x=Math.max(0,anchorX-dp(24));
   if(anchorY>sh/2)params.y=Math.max(0,anchorY-rootH+dp(24));else params.y=Math.max(0,anchorY-dp(24));
   params.x=Math.min(params.x,sw-rootW);params.y=Math.min(params.y,sh-rootH);
   logoWrap.setOnTouchListener(new View.OnTouchListener(){int sx,sy;float dx,dy;boolean drag;
