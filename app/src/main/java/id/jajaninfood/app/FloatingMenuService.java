@@ -52,13 +52,13 @@ public class FloatingMenuService extends Service {
   LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);column.setGravity(Gravity.CENTER_HORIZONTAL);
   menu=new LinearLayout(this);menu.setOrientation(LinearLayout.VERTICAL);menu.setPadding(dp(11),dp(10),dp(11),dp(10));menu.setBackground(bg(Color.rgb(0,137,128),Color.rgb(255,196,0)));menu.setElevation(dp(14));
   menu.addView(text("JAJANINfood MITRA",15,Color.WHITE,true));
-  stateText=text("● TOKO AKTIF",12,Color.rgb(255,225,100),true);stateText.setGravity(Gravity.CENTER);menu.addView(stateText);
+  stateText=text("STATUS TOKO: BUKA",12,Color.rgb(255,225,100),true);stateText.setGravity(Gravity.CENTER);menu.addView(stateText);
   toggleButton=button("TUTUP TOKO",Color.rgb(255,205,45),Color.rgb(35,55,50));menu.addView(toggleButton);
-  addMenuItem("PESANAN BARU","Perlu tindakan",0);
-  addMenuItem("DIPROSES","Sedang dikerjakan",1);
-  addMenuItem("SELESAI","Status pesanan tuntas",2);
-  addMenuItem("RIWAYAT","Ditolak, dibatalkan, terlewat",3);
-  Button app=button("BUKA APLIKASI UTAMA",Color.rgb(0,105,98),Color.WHITE);menu.addView(app);
+  addMenuItem("PESANAN MASUK","Perlu tindakan",0);
+  addMenuItem("PESANAN DIPROSES","Sedang dikerjakan",1);
+  addMenuItem("PESANAN SELESAI","Status pesanan tuntas",2);
+  addMenuItem("RIWAYAT PESANAN","Ditolak, dibatalkan, terlewat",3);
+  Button app=button("DASHBOARD MITRA",Color.rgb(255,196,0),Color.rgb(35,55,50));menu.addView(app);
   Button close=button("TUTUP PANEL",Color.rgb(0,105,98),Color.WHITE);menu.addView(close);
   detail=new LinearLayout(this);detail.setOrientation(LinearLayout.VERTICAL);detail.setPadding(dp(10),dp(8),dp(10),dp(8));detail.setBackground(bg(Color.WHITE,Color.rgb(255,196,0)));detail.setVisibility(View.GONE);
   menu.setVisibility(View.GONE);
@@ -96,12 +96,12 @@ public class FloatingMenuService extends Service {
   String userRaw=request("GET","/auth/v1/user",null,token);String owner=new JSONObject(userRaw).optString("id","");
   if(!owner.isEmpty()){String storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&owner_id=eq."+owner+"&limit=1",null,token);JSONArray stores=new JSONArray(storesRaw);if(stores.length()>0){JSONObject st=stores.getJSONObject(0);id=st.optString("id","");name=st.optString("store_name",name);open=st.optBoolean("is_open",false);}}
   if(id.isEmpty()&&arr.length()>0){JSONObject first=arr.optJSONObject(0);id=first.optString("store_id","");name=first.optString("store_name",name);}
-  final String sid=id,sname=name;final boolean isOpen=open;new Handler(Looper.getMainLooper()).post(()->{if(root==null||stateText==null||toggleButton==null)return;orders=arr;if(!sid.isEmpty())storeId=sid;storeName=sname;storeOpen=isOpen;stateText.setText(isOpen?"● TOKO AKTIF":"● TOKO TUTUP");toggleButton.setText(isOpen?"TUTUP TOKO":"BUKA TOKO");updateCounts();});}catch(Exception e){Log.w(TAG,"Cannot refresh seller orders",e);}}).start();}
+  final String sid=id,sname=name;final boolean isOpen=open;new Handler(Looper.getMainLooper()).post(()->{if(root==null||stateText==null||toggleButton==null)return;orders=arr;if(!sid.isEmpty())storeId=sid;storeName=sname;storeOpen=isOpen;stateText.setText(isOpen?"STATUS TOKO: BUKA":"STATUS TOKO: TUTUP");toggleButton.setText(isOpen?"TUTUP TOKO":"BUKA TOKO");updateCounts();});}catch(Exception e){Log.w(TAG,"Cannot refresh seller orders",e);}}).start();}
  private void updateCounts(){int[] c=new int[4];for(int i=0;i<orders.length();i++){JSONObject o=orders.optJSONObject(i);if(o==null)continue;String f=o.optString("fulfillment_status",""),s=o.optString("order_status","");if("pending".equals(f))c[0]++;else if("accepted".equals(f)||"preparing".equals(f)||"ready".equals(f))c[1]++;else if("completed".equals(f)||"completed".equals(s))c[2]++;else if("rejected".equals(f)||"cancelled".equals(f)||"cancelled".equals(s))c[3]++;}
-  String[] titles={"PESANAN BARU","DIPROSES","SELESAI","RIWAYAT"};for(int i=0;i<menu.getChildCount();i++){View v=menu.getChildAt(i);if(v instanceof LinearLayout&&v.getTag() instanceof TextView){TextView t=(TextView)v.getTag();String old=t.getText().toString();for(int k=0;k<4;k++)if(old.startsWith(titles[k]))t.setText(titles[k]+"     "+c[k]);}}
+  String[] titles={"PESANAN MASUK","PESANAN DIPROSES","PESANAN SELESAI","RIWAYAT PESANAN"};for(int i=0;i<menu.getChildCount();i++){View v=menu.getChildAt(i);if(v instanceof LinearLayout&&v.getTag() instanceof TextView){TextView t=(TextView)v.getTag();String old=t.getText().toString();for(int k=0;k<4;k++)if(old.startsWith(titles[k]))t.setText(titles[k]+"     "+c[k]);}}
  }
  private void setStoreOpen(boolean open){if(storeId.isEmpty()){Toast.makeText(this,"Data toko belum termuat. Buka aplikasi utama lalu coba lagi.",Toast.LENGTH_LONG).show();refreshOrders();return;}
-  toggleButton.setEnabled(false);new Thread(()->{try{JSONObject body=new JSONObject();body.put("p_store_id",storeId);body.put("p_is_open",open);request("POST","/rest/v1/rpc/seller_set_store_open",body.toString(),getToken());new Handler(Looper.getMainLooper()).post(()->{storeOpen=open;stateText.setText(open?"● TOKO AKTIF":"● TOKO TUTUP");toggleButton.setText(open?"TUTUP TOKO":"BUKA TOKO");toggleButton.setEnabled(true);Toast.makeText(this,open?"Toko berhasil dibuka":"Toko berhasil ditutup",Toast.LENGTH_SHORT).show();});}
+  toggleButton.setEnabled(false);new Thread(()->{try{JSONObject body=new JSONObject();body.put("p_store_id",storeId);body.put("p_is_open",open);request("POST","/rest/v1/rpc/seller_set_store_open",body.toString(),getToken());new Handler(Looper.getMainLooper()).post(()->{storeOpen=open;stateText.setText(open?"STATUS TOKO: BUKA":"STATUS TOKO: TUTUP");toggleButton.setText(open?"TUTUP TOKO":"BUKA TOKO");toggleButton.setEnabled(true);Toast.makeText(this,open?"Toko berhasil dibuka":"Toko berhasil ditutup",Toast.LENGTH_SHORT).show();});}
   catch(Exception e){new Handler(Looper.getMainLooper()).post(()->{toggleButton.setEnabled(true);Toast.makeText(this,"Status toko gagal diubah: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
  }
  private String getToken(){return getSharedPreferences("jajaninfood_auth",MODE_PRIVATE).getString("access_token","");}
