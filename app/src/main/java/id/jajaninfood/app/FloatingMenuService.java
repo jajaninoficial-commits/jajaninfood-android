@@ -47,51 +47,95 @@ public class FloatingMenuService extends Service {
  private GradientDrawable bg(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(15));if(stroke!=0)d.setStroke(dp(2),stroke);return d;}
  private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
  private Button button(String s,int color,int fg){Button b=new Button(this);b.setText(s);b.setTextSize(12);b.setAllCaps(false);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setTextColor(fg);b.setBackground(bg(color,0));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(43));p.topMargin=dp(5);b.setLayoutParams(p);return b;}
+ private FrameLayout panelRoot;
+ private View logoWrap;
+ private boolean panelExpanded=false;
+ private boolean panelOnRight=true, panelOnBottom=false;
+ private int screenW(){android.util.DisplayMetrics m=new android.util.DisplayMetrics();if(Build.VERSION.SDK_INT>=30){android.graphics.Rect r=wm.getCurrentWindowMetrics().getBounds();return r.width();}wm.getDefaultDisplay().getMetrics(m);return m.widthPixels;}
+ private int screenH(){android.util.DisplayMetrics m=new android.util.DisplayMetrics();if(Build.VERSION.SDK_INT>=30){android.graphics.Rect r=wm.getCurrentWindowMetrics().getBounds();return r.height();}wm.getDefaultDisplay().getMetrics(m);return m.heightPixels;}
  private void showBubble(){
   if(root!=null)return;wm=(WindowManager)getSystemService(WINDOW_SERVICE);if(wm==null)return;
-  LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);column.setGravity(Gravity.CENTER_HORIZONTAL);
-  menu=new LinearLayout(this);menu.setOrientation(LinearLayout.VERTICAL);menu.setPadding(dp(11),dp(10),dp(11),dp(10));menu.setBackground(bg(Color.rgb(0,137,128),Color.rgb(255,196,0)));menu.setElevation(dp(14));
-  menu.addView(text("JAJANINfood MITRA",15,Color.WHITE,true));
-  stateText=text("STATUS TOKO: BUKA",12,Color.rgb(255,225,100),true);stateText.setGravity(Gravity.CENTER);menu.addView(stateText);
-  toggleButton=button("TUTUP TOKO",Color.rgb(255,205,45),Color.rgb(35,55,50));menu.addView(toggleButton);
-  addMenuItem("PESANAN MASUK","Perlu tindakan",0);
-  addMenuItem("PESANAN DIPROSES","Sedang dikerjakan",1);
-  addMenuItem("PESANAN SELESAI","Status pesanan tuntas",2);
-  addMenuItem("RIWAYAT PESANAN","Ditolak, dibatalkan, terlewat",3);
-  Button app=button("DASHBOARD MITRA",Color.rgb(255,196,0),Color.rgb(35,55,50));menu.addView(app);
-  Button close=button("TUTUP PANEL",Color.rgb(0,105,98),Color.WHITE);menu.addView(close);
-  detail=new LinearLayout(this);detail.setOrientation(LinearLayout.VERTICAL);detail.setPadding(dp(10),dp(8),dp(10),dp(8));detail.setBackground(bg(Color.WHITE,Color.rgb(255,196,0)));detail.setVisibility(View.GONE);
-  menu.setVisibility(View.GONE);
-  // Compact official J logo with a slim animated yellow orbit.
-  FrameLayout logoWrap=new FrameLayout(this);
-  FrameLayout orbit=new FrameLayout(this);
-  GradientDrawable ring=new GradientDrawable();ring.setShape(GradientDrawable.OVAL);ring.setColor(Color.TRANSPARENT);ring.setStroke(dp(2),Color.rgb(255,196,0));
-  View ringView=new View(this);ringView.setBackground(ring);
-  FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(dp(28),dp(28),Gravity.CENTER);orbit.addView(ringView,rp);
-  View orbitDot=new View(this);GradientDrawable dotBg=new GradientDrawable();dotBg.setShape(GradientDrawable.OVAL);dotBg.setColor(Color.rgb(255,196,0));dotBg.setStroke(dp(1),Color.WHITE);orbitDot.setBackground(dotBg);
-  FrameLayout.LayoutParams dotP=new FrameLayout.LayoutParams(dp(4),dp(4),Gravity.TOP|Gravity.CENTER_HORIZONTAL);orbit.addView(orbitDot,dotP);
-  RotateAnimation spin=new RotateAnimation(0,360,Animation.RELATIVE_TO_SELF,.5f,Animation.RELATIVE_TO_SELF,.5f);spin.setDuration(3200);spin.setRepeatCount(Animation.INFINITE);spin.setInterpolator(new LinearInterpolator());orbit.startAnimation(spin);
-  FrameLayout.LayoutParams orbitP=new FrameLayout.LayoutParams(dp(32),dp(32),Gravity.CENTER);logoWrap.addView(orbit,orbitP);
+  android.content.SharedPreferences pref=getSharedPreferences(PREFS,MODE_PRIVATE);
+  int sw=screenW(),sh=screenH();
+  int anchorX=pref.getInt("bubble_left",sw-dp(54));
+  int anchorY=pref.getInt("bubble_top",dp(220));
+  anchorX=Math.max(dp(8),Math.min(anchorX,sw-dp(48)));
+  anchorY=Math.max(dp(8),Math.min(anchorY,sh-dp(48)));
+  panelOnRight=anchorX>sw/2;panelOnBottom=anchorY>sh/2;
+
+  panelRoot=new FrameLayout(this);
+  menu=new LinearLayout(this);menu.setOrientation(LinearLayout.VERTICAL);
+  menu.setPadding(dp(10),dp(10),dp(10),dp(10));
+  menu.setBackground(bg(Color.WHITE,Color.rgb(0,177,170)));menu.setElevation(dp(16));
+  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(8),dp(5),dp(5),dp(5));
+  GradientDrawable headBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{Color.rgb(0,151,145),Color.rgb(0,190,181)});headBg.setCornerRadii(new float[]{dp(17),dp(17),dp(17),dp(17),dp(5),dp(5),dp(5),dp(5)});header.setBackground(headBg);
+  ImageView miniLogo=new ImageView(this);miniLogo.setImageResource(R.mipmap.ic_launcher);miniLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+  header.addView(miniLogo,new LinearLayout.LayoutParams(dp(34),dp(34)));
+  LinearLayout titleCol=new LinearLayout(this);titleCol.setOrientation(LinearLayout.VERTICAL);titleCol.setPadding(dp(8),0,0,0);
+  titleCol.addView(text("JAJANINfood",15,Color.WHITE,true));
+  stateText=text("●  TOKO BUKA",11,Color.rgb(235,255,248),true);titleCol.addView(stateText);
+  header.addView(titleCol,new LinearLayout.LayoutParams(0,-2,1));
+  TextView close=text("×",27,Color.WHITE,true);close.setGravity(Gravity.CENTER);header.addView(close,new LinearLayout.LayoutParams(dp(34),dp(38)));
+  menu.addView(header,new LinearLayout.LayoutParams(-1,dp(54)));
+  toggleButton=button("TUTUP TOKO",Color.rgb(255,205,45),Color.rgb(35,55,50));
+  toggleButton.setTextSize(11);LinearLayout.LayoutParams toggleP=new LinearLayout.LayoutParams(-1,dp(34));toggleP.topMargin=dp(7);menu.addView(toggleButton,toggleP);
+  GridLayout grid=new GridLayout(this);grid.setColumnCount(3);grid.setRowCount(2);grid.setUseDefaultMargins(false);
+  String[] labels={"Pesanan Masuk","Diproses","Selesai","Riwayat","Status Toko","Dashboard"};
+  String[] icons={"🛒","📦","✓","◷","🏪","▥"};
+  for(int i=0;i<6;i++){
+   final int index=i;
+   LinearLayout tile=new LinearLayout(this);tile.setOrientation(LinearLayout.VERTICAL);tile.setGravity(Gravity.CENTER);tile.setPadding(dp(3),dp(7),dp(3),dp(5));
+   GradientDrawable tileBg=new GradientDrawable();tileBg.setColor(Color.rgb(247,251,252));tileBg.setCornerRadius(dp(15));tileBg.setStroke(dp(1),Color.rgb(224,239,239));tile.setBackground(tileBg);tile.setElevation(dp(3));
+   TextView icon=text(icons[i],25,i==2?Color.rgb(0,170,100):Color.rgb(0,151,160),true);icon.setGravity(Gravity.CENTER);tile.addView(icon,new LinearLayout.LayoutParams(-1,dp(34)));
+   TextView label=text(labels[i],10,Color.rgb(35,58,65),true);label.setGravity(Gravity.CENTER);tile.addView(label);
+   if(i==0){TextView badge=text("0",9,Color.WHITE,true);badge.setGravity(Gravity.CENTER);GradientDrawable bd=new GradientDrawable();bd.setShape(GradientDrawable.OVAL);bd.setColor(Color.rgb(235,65,65));badge.setBackground(bd);FrameLayout tileFrame=new FrameLayout(this);tileFrame.addView(tile,new FrameLayout.LayoutParams(-1,-1));FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(dp(19),dp(19),Gravity.TOP|Gravity.RIGHT);tileFrame.addView(badge,bp);tileFrame.setTag(badge);grid.addView(tileFrame,new ViewGroup.LayoutParams(dp(72),dp(76)));}else{grid.addView(tile,new ViewGroup.LayoutParams(dp(72),dp(76)));}
+   tile.setOnClickListener(v->{if(index<=3)showCategory(index,labels[index]);else if(index==4)setStoreOpen(!storeOpen);else{Intent i2=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);startActivity(i2);}});
+   if(i==0)tile.setTag("incoming");
+  }
+  LinearLayout.LayoutParams gridP=new LinearLayout.LayoutParams(-1,-2);gridP.topMargin=dp(8);menu.addView(grid,gridP);
+  detail=new LinearLayout(this);detail.setOrientation(LinearLayout.VERTICAL);detail.setPadding(dp(8),dp(7),dp(8),dp(7));detail.setBackground(bg(Color.rgb(248,252,252),Color.rgb(222,239,238)));detail.setVisibility(View.GONE);
+  LinearLayout.LayoutParams detailP=new LinearLayout.LayoutParams(-1,-2);detailP.topMargin=dp(7);menu.addView(detail,detailP);
+  close.setOnClickListener(v->closePanel());
+  menu.setVisibility(View.VISIBLE);
+  logoWrap=new FrameLayout(this);
+  GradientDrawable logoBack=new GradientDrawable();logoBack.setShape(GradientDrawable.OVAL);logoBack.setColor(Color.rgb(0,151,145));logoBack.setStroke(dp(3),Color.rgb(255,196,0));logoWrap.setBackground(logoBack);logoWrap.setElevation(dp(18));
   ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(13),dp(13),Gravity.CENTER);logoWrap.addView(logo,lp);logo.setContentDescription("Logo resmi JAJANINfood");
-  AlphaAnimation softBlink=new AlphaAnimation(0.78f,1.0f);softBlink.setDuration(1500);softBlink.setRepeatMode(Animation.REVERSE);softBlink.setRepeatCount(Animation.INFINITE);softBlink.setInterpolator(new AccelerateDecelerateInterpolator());logo.startAnimation(softBlink);
-  column.addView(menu,new LinearLayout.LayoutParams(dp(238),-2));LinearLayout.LayoutParams detailP=new LinearLayout.LayoutParams(dp(238),-2);detailP.topMargin=dp(6);column.addView(detail,detailP);
-  LinearLayout.LayoutParams logoP=new LinearLayout.LayoutParams(dp(40),dp(40));logoP.topMargin=dp(7);column.addView(logoWrap,logoP);root=column;
+  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(26),dp(26),Gravity.CENTER);logoWrap.addView(logo,lp);logo.setContentDescription("Logo resmi JAJANINfood");
+  int panelW=dp(252),logoSize=dp(48),overlap=dp(13);
+  FrameLayout.LayoutParams menuP;
+  FrameLayout.LayoutParams logoP;
+  int rootW,rootH;
+  if(anchorX>sw/2){
+   rootW=panelW+logoSize-overlap;rootH=dp(276);
+   menuP=new FrameLayout.LayoutParams(panelW,-2,panelOnBottom?(Gravity.LEFT|Gravity.BOTTOM):(Gravity.LEFT|Gravity.TOP));
+   logoP=new FrameLayout.LayoutParams(logoSize,logoSize,panelOnBottom?(Gravity.RIGHT|Gravity.BOTTOM):(Gravity.RIGHT|Gravity.TOP));
+  }else if(anchorX<sw/2){
+   rootW=panelW+logoSize-overlap;rootH=dp(276);
+   menuP=new FrameLayout.LayoutParams(panelW,-2,panelOnBottom?(Gravity.RIGHT|Gravity.BOTTOM):(Gravity.RIGHT|Gravity.TOP));
+   logoP=new FrameLayout.LayoutParams(logoSize,logoSize,panelOnBottom?(Gravity.LEFT|Gravity.BOTTOM):(Gravity.LEFT|Gravity.TOP));
+  }else{
+   rootW=panelW;rootH=dp(276)+logoSize-overlap;
+   menuP=new FrameLayout.LayoutParams(panelW,-2,panelOnBottom?(Gravity.TOP|Gravity.CENTER_HORIZONTAL):(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL));
+   logoP=new FrameLayout.LayoutParams(logoSize,logoSize,panelOnBottom?(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL):(Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+  }
+  panelRoot.addView(menu,menuP);panelRoot.addView(logoWrap,logoP);
+  root=panelRoot;
   int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
   params=new WindowManager.LayoutParams(-2,-2,type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
-  params.gravity=Gravity.TOP|Gravity.END;android.content.SharedPreferences pref=getSharedPreferences(PREFS,MODE_PRIVATE);params.x=pref.getInt(KEY_X,dp(12));params.y=pref.getInt(KEY_Y,dp(220));clamp();
+  params.gravity=Gravity.TOP|Gravity.LEFT;
+  if(anchorX>sw/2)params.x=Math.max(0,anchorX-rootW+dp(24));else params.x=Math.max(0,anchorX-dp(24));
+  if(anchorY>sh/2)params.y=Math.max(0,anchorY-rootH+dp(24));else params.y=Math.max(0,anchorY-dp(24));
+  params.x=Math.min(params.x,sw-rootW);params.y=Math.min(params.y,sh-rootH);
   logoWrap.setOnTouchListener(new View.OnTouchListener(){int sx,sy;float dx,dy;boolean drag;
-   public boolean onTouch(View v,MotionEvent e){if(e.getAction()==0){sx=params.x;sy=params.y;dx=e.getRawX();dy=e.getRawY();drag=false;return true;}
-    if(e.getAction()==2){int x=(int)(e.getRawX()-dx),y=(int)(e.getRawY()-dy);if(Math.abs(x)>dp(5)||Math.abs(y)>dp(5))drag=true;if(drag){params.x=Math.max(0,sx-x);params.y=Math.max(0,sy+y);clamp();try{wm.updateViewLayout(root,params);}catch(Exception ignored){}}return true;}
-    if(e.getAction()==1){if(!drag){menu.setVisibility(menu.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);detail.setVisibility(View.GONE);refreshOrders();}else pref.edit().putInt(KEY_X,params.x).putInt(KEY_Y,params.y).apply();return true;}return true;}});
+   public boolean onTouch(View v,MotionEvent e){if(e.getAction()==MotionEvent.ACTION_DOWN){sx=params.x;sy=params.y;dx=e.getRawX();dy=e.getRawY();drag=false;return true;}
+    if(e.getAction()==MotionEvent.ACTION_MOVE){int x=(int)(e.getRawX()-dx),y=(int)(e.getRawY()-dy);if(Math.abs(x)>dp(5)||Math.abs(y)>dp(5))drag=true;if(drag){params.x=Math.max(0,Math.min(sx+x,screenW()-rootW));params.y=Math.max(0,Math.min(sy+y,screenH()-rootH));try{wm.updateViewLayout(root,params);}catch(Exception ignored){}}return true;}
+    if(e.getAction()==MotionEvent.ACTION_UP){if(!drag){if(panelExpanded)closePanel();else openPanel();}else{int cx=params.x+(panelOnRight?rootW-dp(24):dp(24));int cy=params.y+(panelOnBottom?rootH-dp(24):dp(24));pref.edit().putInt("bubble_left",cx).putInt("bubble_top",cy).apply();}return true;}return true;}});
+  try{wm.addView(root,params);root.setVisibility(View.INVISIBLE);root.setScaleX(.94f);root.setScaleY(.94f);root.setAlpha(0f);root.post(()->{root.setVisibility(View.VISIBLE);root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(new DecelerateInterpolator()).start();panelExpanded=true;});}catch(RuntimeException e){root=null;Log.e(TAG,"Cannot attach overlay",e);}
   toggleButton.setOnClickListener(v->setStoreOpen(!storeOpen));
-  app.setOnClickListener(v->{Intent i=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);startActivity(i);});
-  close.setOnClickListener(v->{menu.setVisibility(View.GONE);detail.setVisibility(View.GONE);});
-  try{wm.addView(root,params);}catch(RuntimeException e){root=null;Log.e(TAG,"Cannot attach overlay",e);}
+  updateCounts();
  }
- private void addMenuItem(String title,String sub,int category){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);row.setPadding(dp(8),dp(5),dp(8),dp(5));row.setBackground(bg(Color.rgb(0,119,111),Color.rgb(0,119,111)));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(55));p.topMargin=dp(5);menu.addView(row,p);
-  TextView a=text(title+"     0",13,Color.WHITE,true),b=text(sub,10,Color.rgb(225,245,240),false);row.addView(a);row.addView(b);row.setOnClickListener(v->showCategory(category,title));row.setTag(a);
- }
+ private void openPanel(){if(root==null)return;panelExpanded=true;menu.setVisibility(View.VISIBLE);root.setPivotX(panelOnRight?root.getWidth():0);root.setPivotY(panelOnBottom?root.getHeight():0);root.setScaleX(.88f);root.setScaleY(.88f);root.setAlpha(0f);root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(new OvershootInterpolator(0.65f)).start();refreshOrders();}
+ private void closePanel(){if(root==null)return;panelExpanded=false;root.animate().alpha(0f).scaleX(.88f).scaleY(.88f).setDuration(180).setInterpolator(new AccelerateInterpolator()).withEndAction(()->{if(root!=null)menu.setVisibility(View.GONE);root.setAlpha(1f);root.setScaleX(1f);root.setScaleY(1f);}).start();}
  private void showCategory(int category,String title){detail.removeAllViews();detail.setVisibility(View.VISIBLE);detail.addView(text(title,14,Color.rgb(0,105,98),true));int shown=0;
   for(int i=0;i<orders.length();i++){JSONObject o=orders.optJSONObject(i);if(o==null)continue;String f=o.optString("fulfillment_status",""),s=o.optString("order_status","");
    boolean match=category==0&&"pending".equals(f)||category==1&&("accepted".equals(f)||"preparing".equals(f)||"ready".equals(f))||category==2&&("completed".equals(f)||"completed".equals(s))||category==3&&("rejected".equals(f)||"cancelled".equals(f)||"cancelled".equals(s));
@@ -133,8 +177,10 @@ public class FloatingMenuService extends Service {
    }else{removeBubble();}
   });
  }catch(Exception e){Log.e(TAG,"Cannot verify merchant session/store for floating logo",e);new Handler(Looper.getMainLooper()).post(this::stopSelf);}}).start();}
- private void updateCounts(){int[] c=new int[4];for(int i=0;i<orders.length();i++){JSONObject o=orders.optJSONObject(i);if(o==null)continue;String f=o.optString("fulfillment_status",""),s=o.optString("order_status","");if("pending".equals(f))c[0]++;else if("accepted".equals(f)||"preparing".equals(f)||"ready".equals(f))c[1]++;else if("completed".equals(f)||"completed".equals(s))c[2]++;else if("rejected".equals(f)||"cancelled".equals(f)||"cancelled".equals(s))c[3]++;}
-  String[] titles={"PESANAN MASUK","PESANAN DIPROSES","PESANAN SELESAI","RIWAYAT PESANAN"};for(int i=0;i<menu.getChildCount();i++){View v=menu.getChildAt(i);if(v instanceof LinearLayout&&v.getTag() instanceof TextView){TextView t=(TextView)v.getTag();String old=t.getText().toString();for(int k=0;k<4;k++)if(old.startsWith(titles[k]))t.setText(titles[k]+"     "+c[k]);}}
+ private void updateCounts(){
+  int count=0;for(int i=0;i<orders.length();i++){JSONObject o=orders.optJSONObject(i);if(o!=null&&"pending".equals(o.optString("fulfillment_status","")))count++;}
+  if(panelRoot!=null){for(int i=0;i<panelRoot.getChildCount();i++){View v=panelRoot.getChildAt(i);if(v instanceof LinearLayout){View g=((LinearLayout)v).getChildAt(2);if(g instanceof GridLayout&&((GridLayout)g).getChildCount()>0){View first=((GridLayout)g).getChildAt(0);if(first instanceof FrameLayout){View badge=((FrameLayout)first).getChildAt(1);if(badge instanceof TextView)((TextView)badge).setText(String.valueOf(count));}}}}}
+  if(stateText!=null)stateText.setText(storeOpen?"●  TOKO BUKA":"●  TOKO TUTUP");
  }
  private void setStoreOpen(boolean open){if(storeId.isEmpty()){Toast.makeText(this,"Data toko belum termuat. Buka aplikasi utama lalu coba lagi.",Toast.LENGTH_LONG).show();refreshOrders();return;}
   toggleButton.setEnabled(false);new Thread(()->{try{JSONObject body=new JSONObject();body.put("p_store_id",storeId);body.put("p_is_open",open);request("POST","/rest/v1/rpc/seller_set_store_open",body.toString(),getToken());new Handler(Looper.getMainLooper()).post(()->{storeOpen=open;stateText.setText(open?"STATUS TOKO: BUKA":"STATUS TOKO: TUTUP");toggleButton.setText(open?"TUTUP TOKO":"BUKA TOKO");toggleButton.setEnabled(true);Toast.makeText(this,open?"Toko berhasil dibuka":"Toko berhasil ditutup",Toast.LENGTH_SHORT).show();if(!open){removeBubble();}});}
