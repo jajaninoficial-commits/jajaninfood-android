@@ -92,11 +92,40 @@ public class FloatingMenuService extends Service {
   if(shown==0)detail.addView(text("Belum ada pesanan pada kategori ini.",11,Color.GRAY,false));
   Button back=button("KEMBALI",Color.rgb(0,137,128),Color.WHITE);detail.addView(back);back.setOnClickListener(v->detail.setVisibility(View.GONE));
  }
- private void refreshOrders(){new Thread(()->{try{String token=getSharedPreferences("jajaninfood_auth",MODE_PRIVATE).getString("access_token","");if(token.isEmpty()){new Handler(Looper.getMainLooper()).post(this::stopSelf);return;}String raw=request("POST","/rest/v1/rpc/seller_my_order_calls_v2","{}",token);JSONArray arr=new JSONArray(raw);String id="",name="Toko Mitra";boolean open=false;
-  String userRaw=request("GET","/auth/v1/user",null,token);String owner=new JSONObject(userRaw).optString("id","");
-  if(!owner.isEmpty()){String storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&owner_id=eq."+owner+"&limit=1",null,token);JSONArray stores=new JSONArray(storesRaw);if(stores.length()>0){JSONObject st=stores.getJSONObject(0);id=st.optString("id","");name=st.optString("store_name",name);open=st.optBoolean("is_open",false);}}
-  if(id.isEmpty()){new Handler(Looper.getMainLooper()).post(this::stopSelf);return;}
-  final String sid=id,sname=name;final boolean isOpen=open;new Handler(Looper.getMainLooper()).post(()->{orders=arr;storeId=sid;storeName=sname;storeOpen=isOpen;if(isOpen){if(root==null)showBubble();if(stateText!=null)stateText.setText("STATUS TOKO: BUKA");if(toggleButton!=null)toggleButton.setText("TUTUP TOKO");updateCounts();}else{removeBubble();stopSelf();}});}catch(Exception e){Log.w(TAG,"Cannot refresh seller orders",e);new Handler(Looper.getMainLooper()).post(this::stopSelf);}}).start();}
+ private void refreshOrders(){new Thread(()->{try{
+  String token=getSharedPreferences("jajaninfood_auth",MODE_PRIVATE).getString("access_token","");
+  if(token.isEmpty()){Log.w(TAG,"No saved merchant session token");new Handler(Looper.getMainLooper()).post(this::stopSelf);return;}
+  // Verify the signed-in account and open store first. Order-list failures must not
+  // prevent the merchant's floating logo from appearing.
+  String userRaw=request("GET","/auth/v1/user",null,token);
+  String owner=new JSONObject(userRaw).optString("id","");
+  if(owner.isEmpty()){throw new Exception("Authenticated user ID is empty");}
+  String storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&owner_id=eq."+owner+"&limit=1",null,token);
+  JSONArray stores=new JSONArray(storesRaw);
+  if(stores.length()==0){Log.w(TAG,"No seller store found for authenticated owner");new Handler(Looper.getMainLooper()).post(this::stopSelf);return;}
+  JSONObject st=stores.getJSONObject(0);
+  String id=st.optString("id","");
+  String name=st.optString("store_name","Toko Mitra");
+  boolean open=st.optBoolean("is_open",false);
+  if(id.isEmpty()){throw new Exception("Seller store ID is empty");}
+  JSONArray arr=new JSONArray();
+  try{
+   String raw=request("POST","/rest/v1/rpc/seller_my_order_calls_v2","{}",token);
+   arr=new JSONArray(raw);
+  }catch(Exception orderError){
+   Log.w(TAG,"Order list unavailable; keeping floating logo visible",orderError);
+  }
+  final String sid=id,sname=name;final boolean isOpen=open;final JSONArray latestOrders=arr;
+  new Handler(Looper.getMainLooper()).post(()->{
+   orders=latestOrders;storeId=sid;storeName=sname;storeOpen=isOpen;
+   if(isOpen){
+    if(root==null)showBubble();
+    if(stateText!=null)stateText.setText("STATUS TOKO: BUKA");
+    if(toggleButton!=null)toggleButton.setText("TUTUP TOKO");
+    if(menu!=null)updateCounts();
+   }else{removeBubble();stopSelf();}
+  });
+ }catch(Exception e){Log.e(TAG,"Cannot verify merchant session/store for floating logo",e);new Handler(Looper.getMainLooper()).post(this::stopSelf);}}).start();}
  private void updateCounts(){int[] c=new int[4];for(int i=0;i<orders.length();i++){JSONObject o=orders.optJSONObject(i);if(o==null)continue;String f=o.optString("fulfillment_status",""),s=o.optString("order_status","");if("pending".equals(f))c[0]++;else if("accepted".equals(f)||"preparing".equals(f)||"ready".equals(f))c[1]++;else if("completed".equals(f)||"completed".equals(s))c[2]++;else if("rejected".equals(f)||"cancelled".equals(f)||"cancelled".equals(s))c[3]++;}
   String[] titles={"PESANAN MASUK","PESANAN DIPROSES","PESANAN SELESAI","RIWAYAT PESANAN"};for(int i=0;i<menu.getChildCount();i++){View v=menu.getChildAt(i);if(v instanceof LinearLayout&&v.getTag() instanceof TextView){TextView t=(TextView)v.getTag();String old=t.getText().toString();for(int k=0;k<4;k++)if(old.startsWith(titles[k]))t.setText(titles[k]+"     "+c[k]);}}
  }
