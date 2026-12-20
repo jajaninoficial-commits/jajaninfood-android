@@ -18,11 +18,18 @@ import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 
 import java.util.Map;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
 
 public class OrderMessagingService extends FirebaseMessagingService {
     private static final String CALL_CHANNEL_ID = "jajaninfood_orders";
     private static final String UPDATE_CHANNEL_ID = "jajaninfood_order_updates";
     private static final String CHANNEL_NAME = "Panggilan Pesanan";
+    private static final String SUPABASE_URL = "https://shnwuyyrfqgmlsrccoqx.supabase.co";
+    private static final String SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNobnd1eXlyZnFnbWxzcmNjb3F4IiwiaWF0IjoxNzkzNzI0MTExLCJleHAiOjIxMDkzMDAxMTF9.nF3_Na-dnM5_DwCTeC6IIyUL0dkKeysebPly8U5VcIE";
 
     public static void createNotificationChannel(Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -159,6 +166,44 @@ public class OrderMessagingService extends FirebaseMessagingService {
 
     @Override
     public void onNewToken(@NonNull String token) {
-        // MainActivity refreshes the authenticated token registration when the app resumes.
+        String accessToken = getSharedPreferences("jajaninfood_auth", MODE_PRIVATE)
+                .getString("access_token", "");
+        if (accessToken.isEmpty()) {
+            Log.i("JAJANINfoodPush", "New FCM token will register after the next authenticated app session");
+            return;
+        }
+        new Thread(() -> registerRefreshedToken(token, accessToken)).start();
+    }
+
+    private void registerRefreshedToken(String token, String accessToken) {
+        HttpURLConnection connection = null;
+        try {
+            URL url = new URL(SUPABASE_URL + "/functions/v1/register-device-token");
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(15000);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json");
+            connection.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+            connection.setRequestProperty("Authorization", "Bearer " + accessToken);
+            JSONObject payload = new JSONObject();
+            payload.put("token", token);
+            payload.put("platform", "android");
+            payload.put("app_version", "1.0.1");
+            try (OutputStream output = connection.getOutputStream()) {
+                output.write(payload.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) {
+                Log.w("JAJANINfoodPush", "Refreshed token registration returned HTTP " + status);
+            } else {
+                Log.i("JAJANINfoodPush", "Refreshed FCM token registered");
+            }
+        } catch (Exception e) {
+            Log.w("JAJANINfoodPush", "Could not register refreshed FCM token", e);
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
     }
 }
