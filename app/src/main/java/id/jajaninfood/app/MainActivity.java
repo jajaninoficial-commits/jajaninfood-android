@@ -57,6 +57,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Disable and remove the previous floating merchant bubble while rebuilding it separately.
+        stopService(new Intent(this, FloatingMenuService.class));
+        getSharedPreferences("jajaninfood_store_state", MODE_PRIVATE).edit()
+                .putBoolean("floating_menu_enabled", false).apply();
         OrderMessagingService.createNotificationChannel(this);
         getWindow().setStatusBarColor(Color.rgb(0, 137, 128));
         getWindow().setNavigationBarColor(Color.rgb(0, 105, 98));
@@ -272,17 +276,14 @@ public class MainActivity extends Activity {
     }
 
     private void syncFloatingMenuFromSavedStoreState() {
-        boolean enabled = getSharedPreferences("jajaninfood_store_state", MODE_PRIVATE)
-                .getBoolean("floating_menu_enabled", false);
-        if (enabled) startFloatingMenuIfAllowed();
-        else stopFloatingMenu();
+        // The old floating bubble is intentionally disabled during the rebuild.
+        stopFloatingMenu();
     }
 
     private void setFloatingMenuEnabled(boolean enabled) {
         getSharedPreferences("jajaninfood_store_state", MODE_PRIVATE).edit()
-                .putBoolean("floating_menu_enabled", enabled).apply();
-        if (enabled) startFloatingMenuIfAllowed();
-        else stopFloatingMenu();
+                .putBoolean("floating_menu_enabled", false).apply();
+        stopFloatingMenu();
     }
 
     private void stopFloatingMenu() {
@@ -303,82 +304,21 @@ public class MainActivity extends Activity {
     }
 
     private void syncMerchantFloatingMenuFromSession(String accessToken) {
-        new Thread(() -> {
-            HttpURLConnection connection = null;
-            try {
-                URL userUrl = new URL(SUPABASE_URL + "/auth/v1/user");
-                connection = (HttpURLConnection) userUrl.openConnection();
-                connection.setRequestMethod("GET");
-                connection.setConnectTimeout(12000);
-                connection.setReadTimeout(12000);
-                connection.setRequestProperty("apikey", SUPABASE_ANON_KEY);
-                connection.setRequestProperty("Authorization", "Bearer " + accessToken);
-                int userStatus = connection.getResponseCode();
-                if (userStatus == 401 || userStatus == 403) {
-                    setNativeMerchantPanelEnabled(false);
-                    return;
-                }
-                if (userStatus < 200 || userStatus >= 300) {
-                    throw new java.io.IOException("Supabase auth returned HTTP " + userStatus);
-                }
-                java.io.InputStream userStream = connection.getInputStream();
-                java.io.ByteArrayOutputStream userBytes = new java.io.ByteArrayOutputStream();
-                byte[] buffer = new byte[2048];
-                int count;
-                while ((count = userStream.read(buffer)) != -1) userBytes.write(buffer, 0, count);
-                JSONObject user = new JSONObject(userBytes.toString("UTF-8"));
-                String ownerId = user.optString("id", "");
-                connection.disconnect();
-                connection = null;
-                if (ownerId.isEmpty()) {
-                    setNativeMerchantPanelEnabled(false);
-                    return;
-                }
-
-                URL storesUrl = new URL(SUPABASE_URL
-                        + "/rest/v1/seller_stores?select=id&owner_id=eq." + Uri.encode(ownerId) + "&limit=1");
-                connection = (HttpURLConnection) storesUrl.openConnection();
-                connection.setRequestMethod("GET");
-                connection.setConnectTimeout(12000);
-                connection.setReadTimeout(12000);
-                connection.setRequestProperty("apikey", SUPABASE_ANON_KEY);
-                connection.setRequestProperty("Authorization", "Bearer " + accessToken);
-                int storeStatus = connection.getResponseCode();
-                if (storeStatus < 200 || storeStatus >= 300) {
-                    throw new java.io.IOException("Supabase store lookup returned HTTP " + storeStatus);
-                }
-                java.io.InputStream storeStream = connection.getInputStream();
-                java.io.ByteArrayOutputStream storeBytes = new java.io.ByteArrayOutputStream();
-                while ((count = storeStream.read(buffer)) != -1) storeBytes.write(buffer, 0, count);
-                JSONArray stores = new JSONArray(storeBytes.toString("UTF-8"));
-                setNativeMerchantPanelEnabled(stores.length() > 0);
-            } catch (Exception e) {
-                // Keep the last known state on transient network errors.
-                android.util.Log.w("JAJANINfoodMenu", "Merchant session sync failed; keeping previous panel state.", e);
-            } finally {
-                if (connection != null) connection.disconnect();
-            }
-        }).start();
+        // Do not start the old overlay while the floating menu is being rebuilt.
+        getSharedPreferences("jajaninfood_store_state", MODE_PRIVATE).edit()
+                .putBoolean("floating_menu_enabled", false).apply();
+        stopFloatingMenu();
     }
 
     private void setNativeMerchantPanelEnabled(boolean enabled) {
         getSharedPreferences("jajaninfood_store_state", MODE_PRIVATE).edit()
-                .putBoolean("floating_menu_enabled", enabled).apply();
-        runOnUiThread(() -> {
-            if (enabled) startFloatingMenuIfAllowed();
-            else stopFloatingMenu();
-        });
+                .putBoolean("floating_menu_enabled", false).apply();
+        stopFloatingMenu();
     }
 
     private void startFloatingMenuIfAllowed() {
-        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) return;
-        Intent service = new Intent(this, FloatingMenuService.class);
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service);
-            else startService(service);
-        } catch (RuntimeException e) {
-            android.util.Log.e("JAJANINfoodMenu", "Floating menu service could not start", e);
-        }
+        // Intentionally disabled. Incoming-order call services remain independent.
+        stopFloatingMenu();
     }
 
     private void registerPushTokenFromWebSession() {
