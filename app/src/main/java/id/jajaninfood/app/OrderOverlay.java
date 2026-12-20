@@ -14,6 +14,7 @@ import android.view.Gravity;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 public final class OrderOverlay {
@@ -49,12 +50,23 @@ public final class OrderOverlay {
             bg.setStroke(dp(context, 2), Color.rgb(255, 205, 45));
             panel.setBackground(bg);
 
+            LinearLayout brandRow = new LinearLayout(context);
+            brandRow.setGravity(Gravity.CENTER_VERTICAL);
+            brandRow.setOrientation(LinearLayout.HORIZONTAL);
+            ImageView brandLogo = new ImageView(context);
+            brandLogo.setImageResource(R.mipmap.ic_launcher);
+            brandLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            brandRow.addView(brandLogo, new LinearLayout.LayoutParams(dp(context, 34), dp(context, 34)));
             TextView heading = new TextView(context);
-            heading.setText("JAJANINfood   •   PANGGILAN PESANAN BARU");
+            heading.setText("JAJANINfood  •  PANGGILAN PESANAN BARU");
             heading.setTextColor(Color.rgb(255, 218, 82));
             heading.setTextSize(15);
             heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-            panel.addView(heading);
+            LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            headingParams.leftMargin = dp(context, 8);
+            brandRow.addView(heading, headingParams);
+            panel.addView(brandRow);
 
             TextView detail = new TextView(context);
             detail.setText((title == null ? "Pesanan baru masuk!" : title) + "\n" +
