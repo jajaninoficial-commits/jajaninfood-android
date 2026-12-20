@@ -75,44 +75,57 @@ public class IncomingOrderActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
-        root.setPadding(dp(28), dp(40), dp(28), dp(40));
-        root.setBackgroundColor(TEAL);
+        root.setPadding(dp(22), dp(28), dp(22), dp(28));
+        GradientDrawable pageBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{Color.rgb(0, 177, 166), Color.rgb(0, 105, 104)});
+        root.setBackground(pageBg);
 
-        TextView brand = text("JAJANINfood", 25, Color.WHITE, true);
-        brand.setGravity(Gravity.CENTER);
-        root.addView(brand, matchWrap());
+        LinearLayout brandRow = new LinearLayout(this);
+        brandRow.setGravity(Gravity.CENTER);
+        brandRow.setOrientation(LinearLayout.HORIZONTAL);
+        TextView brandMark = text("J", 38, YELLOW, true);
+        brandMark.setGravity(Gravity.CENTER);
+        brandRow.addView(brandMark, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        TextView brand = text("JAJANINfood", 23, Color.WHITE, true);
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        brandRow.addView(brand);
+        root.addView(brandRow, matchWrap());
 
-        TextView label = text(driverCall ? "PANGGILAN DRIVER" : "PANGGILAN PESANAN", 14, YELLOW, true);
+        TextView label = text(driverCall ? "PERMINTAAN ANTAR BARU" : "PESANAN BARU UNTUK TOKO", 13, YELLOW, true);
         label.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams lp = matchWrap();
-        lp.topMargin = dp(42);
+        lp.topMargin = dp(24);
         root.addView(label, lp);
 
-        TextView heading = text(title, 23, Color.WHITE, true);
+        TextView heading = text(driverCall ? "Ada tugas pengantaran!" : "Pesanan baru masuk!", 25, Color.WHITE, true);
         heading.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams hp = matchWrap();
-        hp.topMargin = dp(18);
+        hp.topMargin = dp(8);
         root.addView(heading, hp);
 
-        TextView detail = text(body, 16, Color.WHITE, false);
+        TextView detail = text(body, 14, Color.rgb(224, 248, 245), false);
         detail.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams dp = matchWrap();
-        dp.topMargin = dp(18);
-        root.addView(detail, dp);
+        LinearLayout.LayoutParams detailTop = matchWrap();
+        detailTop.topMargin = dp(8);
+        root.addView(detail, detailTop);
 
-        {
-            assignmentDetails = text(driverCall ? "Memuat detail pengantaran..." : "Memuat detail pesanan...", 14, Color.WHITE, false);
-            assignmentDetails.setGravity(Gravity.START);
-            assignmentDetails.setPadding(dp(14), dp(14), dp(14), dp(14));
-            GradientDrawable infoShape = new GradientDrawable();
-            infoShape.setColor(DARK_TEAL);
-            infoShape.setCornerRadius(dp(14));
-            assignmentDetails.setBackground(infoShape);
-            LinearLayout.LayoutParams infoParams = matchWrap();
-            infoParams.topMargin = dp(18);
-            root.addView(assignmentDetails, infoParams);
-        }
-
+        LinearLayout infoCard = new LinearLayout(this);
+        infoCard.setOrientation(LinearLayout.VERTICAL);
+        infoCard.setPadding(dp(18), dp(18), dp(18), dp(18));
+        GradientDrawable infoShape = new GradientDrawable();
+        infoShape.setColor(Color.WHITE);
+        infoShape.setCornerRadius(dp(24));
+        infoCard.setBackground(infoShape);
+        TextView summary = text(driverCall ? "RINGKASAN PENGANTARAN" : "RINGKASAN PESANAN", 12, TEAL, true);
+        infoCard.addView(summary, matchWrap());
+        assignmentDetails = text(driverCall ? "Memuat detail pengantaran..." : "Memuat detail pesanan...", 15, Color.rgb(28, 54, 67), false);
+        assignmentDetails.setGravity(Gravity.START);
+        assignmentDetails.setLineSpacing(dp(4), 1.0f);
+        LinearLayout.LayoutParams detailParams = matchWrap();
+        detailParams.topMargin = dp(10);
+        infoCard.addView(assignmentDetails, detailParams);
+        LinearLayout.LayoutParams infoParams = matchWrap();
+        infoParams.topMargin = dp(22);
+        root.addView(infoCard, infoParams);
         TextView hint = text(driverCall
                 ? "Terima tugas untuk melanjutkan proses pengantaran."
                 : "Periksa detail pesanan, lalu terima atau tolak.", 13,
@@ -123,19 +136,19 @@ public class IncomingOrderActivity extends Activity {
         root.addView(hint, tip);
 
         if (driverCall) {
-            acceptButton = button("TERIMA TUGAS", YELLOW, Color.rgb(0, 75, 70));
+            acceptButton = button("✓   TERIMA TUGAS", YELLOW, Color.rgb(0, 75, 70));
             LinearLayout.LayoutParams ap = matchWrap();
             ap.topMargin = dp(54);
             root.addView(acceptButton, ap);
             acceptButton.setOnClickListener(v -> respondDriver(true, null));
 
-            rejectButton = button("TOLAK TUGAS", Color.TRANSPARENT, Color.WHITE);
+            rejectButton = button("✕   TOLAK TUGAS", Color.rgb(224, 53, 65), Color.WHITE);
             LinearLayout.LayoutParams rp = matchWrap();
             rp.topMargin = dp(12);
             root.addView(rejectButton, rp);
             rejectButton.setOnClickListener(v -> showRejectDialog());
         } else {
-            sellerAcceptButton = button("TERIMA PESANAN", YELLOW, Color.rgb(0, 75, 70));
+            sellerAcceptButton = button("✓   TERIMA PESANAN", YELLOW, Color.rgb(0, 75, 70));
             LinearLayout.LayoutParams sap = matchWrap();
             sap.topMargin = dp(30);
             root.addView(sellerAcceptButton, sap);
@@ -518,16 +531,16 @@ public class IncomingOrderActivity extends Activity {
     private Button button(String value, int background, int foreground) {
         Button b = new Button(this);
         b.setText(value);
-        b.setTextSize(15);
+        b.setTextSize(16);
         b.setTextColor(foreground);
         b.setAllCaps(false);
         b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(background);
-        shape.setCornerRadius(dp(16));
+        shape.setCornerRadius(dp(28));
         shape.setStroke(dp(1), background == Color.TRANSPARENT ? Color.WHITE : background);
         b.setBackground(shape);
-        b.setPadding(dp(20), dp(10), dp(20), dp(10));
+        b.setPadding(dp(20), dp(16), dp(20), dp(16));
         return b;
     }
 
