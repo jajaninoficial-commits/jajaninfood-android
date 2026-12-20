@@ -29,7 +29,7 @@ public class OrderMessagingService extends FirebaseMessagingService {
     private static final String UPDATE_CHANNEL_ID = "jajaninfood_order_updates";
     private static final String CHANNEL_NAME = "Panggilan Pesanan";
     private static final String SUPABASE_URL = "https://shnwuyyrfqgmlsrccoqx.supabase.co";
-    private static final String SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNobnd1eXlyZnFnbWxzcmNjb3F4IiwiaWF0IjoxNzkzNzI0MTExLCJleHAiOjIxMDkzMDAxMTF9.nF3_Na-dnM5_DwCTeC6IIyUL0dkKeysebPly8U5VcIE";
+    private static final String SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNobnd1eXlyZnFnbWxzcmNjb3F4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3MjQxMTEsImV4cCI6MjEwOTMwMDExMX0.nF3_Na-dnM5_DwCTeC6IIyUL0dkKeysebPly8U5VcIE";
 
     public static void createNotificationChannel(Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
