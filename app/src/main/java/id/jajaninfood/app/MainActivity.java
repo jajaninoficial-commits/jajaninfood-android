@@ -105,6 +105,20 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if (isJajaninOrigin(Uri.parse(url))) {
+                    // Hide only the legacy floating merchant logo/menu from the website.
+                    // Keep the bottom navigation, checkout controls, and order-call UI intact.
+                    String hideLegacyFloatingLogo = "(function(){"
+                            + "var id='jajanin-disable-floating-logo';"
+                            + "if(!document.getElementById(id)){"
+                            + "var s=document.createElement('style');s.id=id;"
+                            + "s.textContent='#jajanin-floating-store-panel,#jajanin-floating-merchant-menu,#jajanin-side-shortcut{display:none!important;visibility:hidden!important;pointer-events:none!important}';"
+                            + "(document.head||document.documentElement).appendChild(s);"
+                            + "}"
+                            + "['jajanin-floating-store-panel','jajanin-floating-merchant-menu','jajanin-side-shortcut'].forEach(function(k){"
+                            + "var e=document.getElementById(k);if(e){e.style.setProperty('display','none','important');e.setAttribute('aria-hidden','true');}"
+                            + "});"
+                            + "})()";
+                    view.evaluateJavascript(hideLegacyFloatingLogo, null);
                     registerPushTokenFromWebSession();
                     deliverIncomingOrderToWeb();
                     promptNotificationPermission();
