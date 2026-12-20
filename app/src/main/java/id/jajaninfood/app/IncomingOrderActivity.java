@@ -115,7 +115,7 @@ public class IncomingOrderActivity extends Activity {
 
         TextView hint = text(driverCall
                 ? "Terima tugas untuk melanjutkan proses pengantaran."
-                : "Periksa pesanan dan berikan respons melalui aplikasi mitra.", 13,
+                : "Periksa detail pesanan, lalu terima atau tolak.", 13,
                 Color.rgb(207, 237, 231), false);
         hint.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams tip = matchWrap();
