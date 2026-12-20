@@ -79,13 +79,13 @@ public final class OrderOverlay {
             LinearLayout actions = new LinearLayout(context);
             actions.setGravity(Gravity.END);
             Button open = new Button(context);
-            open.setText("TERIMA / BUKA");
+            open.setText("BUKA PANGGILAN");
             open.setTextColor(Color.rgb(25, 55, 52));
             open.setBackgroundColor(Color.rgb(255, 205, 45));
             open.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             actions.addView(open);
             Button close = new Button(context);
-            close.setText("TOLAK / TUTUP");
+            close.setText("NANTI");
             close.setTextColor(Color.WHITE);
             close.setBackgroundColor(Color.rgb(224, 53, 65));
             close.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
