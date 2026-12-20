@@ -44,7 +44,7 @@ public final class OrderOverlay {
             panel.setOrientation(LinearLayout.VERTICAL);
             panel.setPadding(dp(context, 16), dp(context, 12), dp(context, 16), dp(context, 12));
             GradientDrawable bg = new GradientDrawable();
-            bg.setColor(Color.rgb(0, 112, 105));
+            bg.setColor(Color.rgb(0, 153, 145));
             bg.setCornerRadius(dp(context, 18));
             bg.setStroke(dp(context, 2), Color.rgb(255, 205, 45));
             panel.setBackground(bg);
