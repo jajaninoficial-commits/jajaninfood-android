@@ -62,14 +62,20 @@ public class FloatingMenuService extends Service {
   Button close=button("TUTUP PANEL",Color.rgb(0,105,98),Color.WHITE);menu.addView(close);
   detail=new LinearLayout(this);detail.setOrientation(LinearLayout.VERTICAL);detail.setPadding(dp(10),dp(8),dp(10),dp(8));detail.setBackground(bg(Color.WHITE,Color.rgb(255,196,0)));detail.setVisibility(View.GONE);
   menu.setVisibility(View.GONE);
-  // Existing launcher image is reused; a rotating yellow ring is drawn around it.
-  FrameLayout logoWrap=new FrameLayout(this);ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-  GradientDrawable ring=new GradientDrawable();ring.setShape(GradientDrawable.OVAL);ring.setColor(Color.TRANSPARENT);ring.setStroke(dp(3),Color.rgb(255,196,0));
-  View ringView=new View(this);ringView.setBackground(ring);FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(dp(54),dp(54));logoWrap.addView(ringView,rp);
-  RotateAnimation spin=new RotateAnimation(0,360,Animation.RELATIVE_TO_SELF,.5f,Animation.RELATIVE_TO_SELF,.5f);spin.setDuration(4200);spin.setRepeatCount(Animation.INFINITE);ringView.startAnimation(spin);
-  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.CENTER);logoWrap.addView(logo,lp);logo.setContentDescription("Logo resmi JAJANINfood");
+  // Compact official J logo with a slim animated yellow orbit.
+  FrameLayout logoWrap=new FrameLayout(this);
+  FrameLayout orbit=new FrameLayout(this);
+  GradientDrawable ring=new GradientDrawable();ring.setShape(GradientDrawable.OVAL);ring.setColor(Color.TRANSPARENT);ring.setStroke(dp(2),Color.rgb(255,196,0));
+  View ringView=new View(this);ringView.setBackground(ring);
+  FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(dp(42),dp(42),Gravity.CENTER);orbit.addView(ringView,rp);
+  View orbitDot=new View(this);GradientDrawable dotBg=new GradientDrawable();dotBg.setShape(GradientDrawable.OVAL);dotBg.setColor(Color.rgb(255,196,0));dotBg.setStroke(dp(1),Color.WHITE);orbitDot.setBackground(dotBg);
+  FrameLayout.LayoutParams dotP=new FrameLayout.LayoutParams(dp(6),dp(6),Gravity.TOP|Gravity.CENTER_HORIZONTAL);orbit.addView(orbitDot,dotP);
+  RotateAnimation spin=new RotateAnimation(0,360,Animation.RELATIVE_TO_SELF,.5f,Animation.RELATIVE_TO_SELF,.5f);spin.setDuration(3200);spin.setRepeatCount(Animation.INFINITE);spin.setInterpolator(new LinearInterpolator());orbit.startAnimation(spin);
+  FrameLayout.LayoutParams orbitP=new FrameLayout.LayoutParams(dp(46),dp(46),Gravity.CENTER);logoWrap.addView(orbit,orbitP);
+  ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(32),dp(32),Gravity.CENTER);logoWrap.addView(logo,lp);logo.setContentDescription("Logo resmi JAJANINfood");
   column.addView(menu,new LinearLayout.LayoutParams(dp(238),-2));LinearLayout.LayoutParams detailP=new LinearLayout.LayoutParams(dp(238),-2);detailP.topMargin=dp(6);column.addView(detail,detailP);
-  LinearLayout.LayoutParams logoP=new LinearLayout.LayoutParams(dp(58),dp(58));logoP.topMargin=dp(7);column.addView(logoWrap,logoP);root=column;
+  LinearLayout.LayoutParams logoP=new LinearLayout.LayoutParams(dp(50),dp(50));logoP.topMargin=dp(7);column.addView(logoWrap,logoP);root=column;
   int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
   params=new WindowManager.LayoutParams(-2,-2,type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
   params.gravity=Gravity.TOP|Gravity.END;android.content.SharedPreferences pref=getSharedPreferences(PREFS,MODE_PRIVATE);params.x=pref.getInt(KEY_X,dp(12));params.y=pref.getInt(KEY_Y,dp(220));clamp();
