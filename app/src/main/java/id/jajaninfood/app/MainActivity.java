@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -147,14 +148,34 @@ public class MainActivity extends Activity {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                     FileChooserParams params) {
-                if (pendingFileCallback != null) pendingFileCallback.onReceiveValue(null);
+                if (pendingFileCallback != null) {
+                    pendingFileCallback.onReceiveValue(null);
+                }
                 pendingFileCallback = callback;
-                Intent intent;
                 try {
-                    intent = params.createIntent();
+                    Intent intent = params.createIntent();
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
                     startActivityForResult(intent, FILE_CHOOSER_REQUEST);
                     return true;
+                } catch (ActivityNotFoundException | IllegalArgumentException e) {
+                    android.util.Log.w("JAJANINfoodUpload", "Default file picker unavailable; trying fallback", e);
+                    try {
+                        Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+                        fallback.addCategory(Intent.CATEGORY_OPENABLE);
+                        fallback.setType(getFileChooserMimeType(params));
+                        fallback.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
+                                params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                        startActivityForResult(Intent.createChooser(fallback, "Pilih foto produk"),
+                                FILE_CHOOSER_REQUEST);
+                        return true;
+                    } catch (RuntimeException fallbackError) {
+                        android.util.Log.e("JAJANINfoodUpload", "Unable to open file picker", fallbackError);
+                        pendingFileCallback = null;
+                        callback.onReceiveValue(null);
+                        return false;
+                    }
                 } catch (RuntimeException e) {
+                    android.util.Log.e("JAJANINfoodUpload", "Unable to open file picker", e);
                     pendingFileCallback = null;
                     callback.onReceiveValue(null);
                     return false;
@@ -363,6 +384,45 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String getFileChooserMimeType(WebChromeClient.FileChooserParams params) {
+        String[] accepted = params.getAcceptTypes();
+        if (accepted != null) {
+            for (String type : accepted) {
+                if (type != null && !type.trim().isEmpty()) return type.trim();
+            }
+        }
+        return "*/*";
+    }
+
+    private Uri[] extractSelectedFileUris(Intent data) {
+        if (data == null) return null;
+        try {
+            Uri[] parsed = WebChromeClient.FileChooserParams.parseResult(RESULT_OK, data);
+            if (parsed != null && parsed.length > 0) return parsed;
+        } catch (RuntimeException e) {
+            android.util.Log.w("JAJANINfoodUpload", "WebView result parser failed; using URI fallback", e);
+        }
+
+        if (data.getClipData() != null) {
+            ClipData clip = data.getClipData();
+            int count = clip.getItemCount();
+            Uri[] uris = new Uri[count];
+            int valid = 0;
+            for (int i = 0; i < count; i++) {
+                Uri uri = clip.getItemAt(i).getUri();
+                if (uri != null) uris[valid++] = uri;
+            }
+            if (valid > 0) {
+                Uri[] result = new Uri[valid];
+                System.arraycopy(uris, 0, result, 0, valid);
+                return result;
+            }
+        }
+
+        Uri single = data.getData();
+        return single == null ? null : new Uri[] { single };
+    }
+
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
@@ -436,10 +496,12 @@ public class MainActivity extends Activity {
             }
         }
         if (requestCode == FILE_CHOOSER_REQUEST && pendingFileCallback != null) {
-            Uri[] result = resultCode == RESULT_OK && data != null
-                    ? WebChromeClient.FileChooserParams.parseResult(resultCode, data) : null;
-            pendingFileCallback.onReceiveValue(result);
+            Uri[] result = resultCode == RESULT_OK ? extractSelectedFileUris(data) : null;
+            android.util.Log.i("JAJANINfoodUpload", "File picker result: resultCode=" + resultCode
+                    + ", selectedCount=" + (result == null ? 0 : result.length));
+            ValueCallback<Uri[]> callback = pendingFileCallback;
             pendingFileCallback = null;
+            callback.onReceiveValue(result);
         }
     }
 
