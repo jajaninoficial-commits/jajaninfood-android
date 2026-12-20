@@ -73,7 +73,7 @@ public class FloatingMenuService extends Service {
   RotateAnimation spin=new RotateAnimation(0,360,Animation.RELATIVE_TO_SELF,.5f,Animation.RELATIVE_TO_SELF,.5f);spin.setDuration(3200);spin.setRepeatCount(Animation.INFINITE);spin.setInterpolator(new LinearInterpolator());orbit.startAnimation(spin);
   FrameLayout.LayoutParams orbitP=new FrameLayout.LayoutParams(dp(32),dp(32),Gravity.CENTER);logoWrap.addView(orbit,orbitP);
   ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(19),dp(19),Gravity.CENTER);logoWrap.addView(logo,lp);logo.setContentDescription("Logo resmi JAJANINfood");
+  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(13),dp(13),Gravity.CENTER);logoWrap.addView(logo,lp);logo.setContentDescription("Logo resmi JAJANINfood");
   AlphaAnimation softBlink=new AlphaAnimation(0.78f,1.0f);softBlink.setDuration(1500);softBlink.setRepeatMode(Animation.REVERSE);softBlink.setRepeatCount(Animation.INFINITE);softBlink.setInterpolator(new AccelerateDecelerateInterpolator());logo.startAnimation(softBlink);
   column.addView(menu,new LinearLayout.LayoutParams(dp(238),-2));LinearLayout.LayoutParams detailP=new LinearLayout.LayoutParams(dp(238),-2);detailP.topMargin=dp(6);column.addView(detail,detailP);
   LinearLayout.LayoutParams logoP=new LinearLayout.LayoutParams(dp(40),dp(40));logoP.topMargin=dp(7);column.addView(logoWrap,logoP);root=column;
