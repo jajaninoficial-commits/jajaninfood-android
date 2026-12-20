@@ -291,8 +291,6 @@ public class MainActivity extends Activity {
                     } catch (Exception e) { specialPermissionStep = 4; }
                 }).show();
         }
-    }
-
         if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) {
             showPermissionWizardSummary();
         }
