@@ -44,37 +44,39 @@ public final class OrderOverlay {
             panel.setOrientation(LinearLayout.VERTICAL);
             panel.setPadding(dp(context, 16), dp(context, 12), dp(context, 16), dp(context, 12));
             GradientDrawable bg = new GradientDrawable();
-            bg.setColor(Color.rgb(0, 153, 145));
+            bg.setColor(Color.rgb(0, 137, 132));
             bg.setCornerRadius(dp(context, 18));
             bg.setStroke(dp(context, 2), Color.rgb(255, 205, 45));
             panel.setBackground(bg);
 
             TextView heading = new TextView(context);
-            heading.setText("JAJANINfood • PESANAN BARU");
+            heading.setText("JAJANINfood   •   PANGGILAN PESANAN BARU");
             heading.setTextColor(Color.rgb(255, 218, 82));
-            heading.setTextSize(14);
+            heading.setTextSize(15);
             heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             panel.addView(heading);
 
             TextView detail = new TextView(context);
-            detail.setText((title == null ? "Panggilan pesanan baru" : title) + "\n" +
+            detail.setText((title == null ? "Pesanan baru masuk!" : title) + "\n" +
                     (body == null ? "Segera periksa pesanan." : body));
             detail.setTextColor(Color.WHITE);
-            detail.setTextSize(13);
+            detail.setTextSize(14);
             detail.setPadding(0, dp(context, 7), 0, dp(context, 10));
             panel.addView(detail);
 
             LinearLayout actions = new LinearLayout(context);
             actions.setGravity(Gravity.END);
             Button open = new Button(context);
-            open.setText("BUKA");
+            open.setText("TERIMA / BUKA");
             open.setTextColor(Color.rgb(25, 55, 52));
             open.setBackgroundColor(Color.rgb(255, 205, 45));
+            open.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             actions.addView(open);
             Button close = new Button(context);
-            close.setText("TUTUP");
+            close.setText("TOLAK / TUTUP");
             close.setTextColor(Color.WHITE);
-            close.setBackgroundColor(Color.TRANSPARENT);
+            close.setBackgroundColor(Color.rgb(224, 53, 65));
+            close.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             actions.addView(close);
             panel.addView(actions);
 
