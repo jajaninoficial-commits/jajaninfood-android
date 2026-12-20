@@ -21,6 +21,8 @@ public class FloatingMenuService extends Service {
  private static final String SUPABASE="https://shnwuyyrfqgmlsrccoqx.supabase.co";
  private static final String API_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNobnd1eXlyZnFnbWxzcmNjb3F4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3MjQxMTEsImV4cCI6MjEwOTMwMDExMX0.nF3_Na-dnM5_DwCTeC6IIyUL0dkKeysebPly8U5VcIE";
  private static final int NOTIFICATION_ID=7302;
+ private final Handler refreshHandler=new Handler(Looper.getMainLooper());
+ private final Runnable refreshTask=new Runnable(){@Override public void run(){if(root!=null){refreshOrders();refreshHandler.postDelayed(this,30000);}}};
  private WindowManager wm; private View root; private WindowManager.LayoutParams params;
  private LinearLayout menu, detail; private TextView stateText, countsText; private Button toggleButton;
  private String storeId="",storeName="Toko Mitra"; private boolean storeOpen=true;
@@ -34,7 +36,10 @@ public class FloatingMenuService extends Service {
   Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL_ID):new Notification.Builder(this);
   try{startForeground(NOTIFICATION_ID,b.setSmallIcon(R.drawable.ic_stat_order).setContentTitle("JAJANINfood • Menu Mitra").setContentText("Ketuk logo J untuk membuka panel kontrol mengambang.").setContentIntent(pi).setOngoing(true).setCategory(Notification.CATEGORY_SERVICE).build());showBubble();}
   catch(RuntimeException e){Log.e(TAG,"Floating panel failed",e);stopSelf(startId);return START_NOT_STICKY;}
-  refreshOrders(); return START_STICKY;
+  refreshOrders();
+  refreshHandler.removeCallbacks(refreshTask);
+  refreshHandler.postDelayed(refreshTask,30000);
+  return START_STICKY;
  }
  private void createChannel(){if(Build.VERSION.SDK_INT>=26){NotificationManager n=getSystemService(NotificationManager.class);if(n!=null)n.createNotificationChannel(new NotificationChannel(CHANNEL_ID,"Menu mengambang JAJANINfood",NotificationManager.IMPORTANCE_LOW));}}
  private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
@@ -90,7 +95,7 @@ public class FloatingMenuService extends Service {
   String userRaw=request("GET","/auth/v1/user",null,token);String owner=new JSONObject(userRaw).optString("id","");
   if(!owner.isEmpty()){String storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&owner_id=eq."+owner+"&limit=1",null,token);JSONArray stores=new JSONArray(storesRaw);if(stores.length()>0){JSONObject st=stores.getJSONObject(0);id=st.optString("id","");name=st.optString("store_name",name);open=st.optBoolean("is_open",false);}}
   if(id.isEmpty()&&arr.length()>0){JSONObject first=arr.optJSONObject(0);id=first.optString("store_id","");name=first.optString("store_name",name);}
-  final String sid=id,sname=name;final boolean isOpen=open;new Handler(Looper.getMainLooper()).post(()->{orders=arr;if(!sid.isEmpty())storeId=sid;storeName=sname;storeOpen=isOpen;stateText.setText(isOpen?"● TOKO AKTIF":"● TOKO TUTUP");toggleButton.setText(isOpen?"TUTUP TOKO":"BUKA TOKO");updateCounts();});}catch(Exception e){Log.w(TAG,"Cannot refresh seller orders",e);}}).start();}
+  final String sid=id,sname=name;final boolean isOpen=open;new Handler(Looper.getMainLooper()).post(()->{if(root==null||stateText==null||toggleButton==null)return;orders=arr;if(!sid.isEmpty())storeId=sid;storeName=sname;storeOpen=isOpen;stateText.setText(isOpen?"● TOKO AKTIF":"● TOKO TUTUP");toggleButton.setText(isOpen?"TUTUP TOKO":"BUKA TOKO");updateCounts();});}catch(Exception e){Log.w(TAG,"Cannot refresh seller orders",e);}}).start();}
  private void updateCounts(){int[] c=new int[4];for(int i=0;i<orders.length();i++){JSONObject o=orders.optJSONObject(i);if(o==null)continue;String f=o.optString("fulfillment_status",""),s=o.optString("order_status","");if("pending".equals(f))c[0]++;else if("accepted".equals(f)||"preparing".equals(f)||"ready".equals(f))c[1]++;else if("completed".equals(f)||"completed".equals(s))c[2]++;else if("rejected".equals(f)||"cancelled".equals(f)||"cancelled".equals(s))c[3]++;}
   String[] titles={"PESANAN BARU","DIPROSES","SELESAI","RIWAYAT"};for(int i=0;i<menu.getChildCount();i++){View v=menu.getChildAt(i);if(v instanceof LinearLayout&&v.getTag() instanceof TextView){TextView t=(TextView)v.getTag();String old=t.getText().toString();for(int k=0;k<4;k++)if(old.startsWith(titles[k]))t.setText(titles[k]+"     "+c[k]);}}
  }
@@ -102,6 +107,6 @@ public class FloatingMenuService extends Service {
  private String request(String method,String path,String body,String token)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(SUPABASE+path).openConnection();try{c.setRequestMethod(method);c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestProperty("apikey",API_KEY);c.setRequestProperty("Authorization","Bearer "+token);c.setRequestProperty("Content-Type","application/json");if(body!=null){c.setDoOutput(true);try(OutputStream o=c.getOutputStream()){o.write(body.getBytes(StandardCharsets.UTF_8));}}int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[2048];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);String result=new String(out.toByteArray(),StandardCharsets.UTF_8);if(code<200||code>=300)throw new Exception(result);return result;}finally{c.disconnect();}}
  private void clamp(){android.util.DisplayMetrics m=new android.util.DisplayMetrics();if(Build.VERSION.SDK_INT>=30){android.graphics.Rect r=wm.getCurrentWindowMetrics().getBounds();m.widthPixels=r.width();m.heightPixels=r.height();}else wm.getDefaultDisplay().getMetrics(m);params.x=Math.max(0,Math.min(params.x,m.widthPixels-dp(68)));params.y=Math.max(0,Math.min(params.y,m.heightPixels-dp(68)));}
  private void removeBubble(){if(wm!=null&&root!=null)try{wm.removeView(root);}catch(Exception ignored){}root=null;}
- @Override public void onDestroy(){removeBubble();stopForeground(true);super.onDestroy();}
+ @Override public void onDestroy(){refreshHandler.removeCallbacks(refreshTask);removeBubble();stopForeground(true);super.onDestroy();}
  @Override public IBinder onBind(Intent intent){return null;}
 }
