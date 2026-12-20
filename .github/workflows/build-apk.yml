@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - work/android-webview-foundation
+      - fix/android-webview-photo-picker
 
 permissions:
   contents: read
