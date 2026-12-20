@@ -54,7 +54,7 @@ public class FloatingMenuService extends Service {
  private int screenW(){android.util.DisplayMetrics m=new android.util.DisplayMetrics();if(Build.VERSION.SDK_INT>=30){android.graphics.Rect r=wm.getCurrentWindowMetrics().getBounds();return r.width();}wm.getDefaultDisplay().getMetrics(m);return m.widthPixels;}
  private int screenH(){android.util.DisplayMetrics m=new android.util.DisplayMetrics();if(Build.VERSION.SDK_INT>=30){android.graphics.Rect r=wm.getCurrentWindowMetrics().getBounds();return r.height();}wm.getDefaultDisplay().getMetrics(m);return m.heightPixels;}
  private void showBubble(){
-  if(root!=null)return;wm=(WindowManager)getSystemService(WINDOW_SERVICE);if(wm==null)return;
+  if(root!=null){try{wm.removeView(root);}catch(Exception ignored){}root=null;}wm=(WindowManager)getSystemService(WINDOW_SERVICE);if(wm==null)return;
   android.content.SharedPreferences pref=getSharedPreferences(PREFS,MODE_PRIVATE);
   int sw=screenW(),sh=screenH();
   int anchorX=pref.getInt("bubble_left",sw-dp(54));
@@ -134,8 +134,30 @@ public class FloatingMenuService extends Service {
   toggleButton.setOnClickListener(v->setStoreOpen(!storeOpen));
   updateCounts();
  }
- private void openPanel(){if(root==null)return;panelExpanded=true;menu.setVisibility(View.VISIBLE);root.setPivotX(panelOnRight?root.getWidth():0);root.setPivotY(panelOnBottom?root.getHeight():0);root.setScaleX(.88f);root.setScaleY(.88f);root.setAlpha(0f);root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(new OvershootInterpolator(0.65f)).start();refreshOrders();}
- private void closePanel(){if(root==null)return;panelExpanded=false;root.animate().alpha(0f).scaleX(.88f).scaleY(.88f).setDuration(180).setInterpolator(new AccelerateInterpolator()).withEndAction(()->{if(root!=null)menu.setVisibility(View.GONE);root.setAlpha(1f);root.setScaleX(1f);root.setScaleY(1f);}).start();}
+ private void showCollapsedBubble(){
+  if(root!=null)return;wm=(WindowManager)getSystemService(WINDOW_SERVICE);if(wm==null)return;
+  android.content.SharedPreferences pref=getSharedPreferences(PREFS,MODE_PRIVATE);
+  int sw=screenW(),sh=screenH(),ax=pref.getInt("bubble_left",sw-dp(54)),ay=pref.getInt("bubble_top",dp(220));
+  ax=Math.max(dp(24),Math.min(ax,sw-dp(24)));ay=Math.max(dp(24),Math.min(ay,sh-dp(24)));
+  FrameLayout bubble=new FrameLayout(this);GradientDrawable outer=new GradientDrawable();outer.setShape(GradientDrawable.OVAL);outer.setColor(Color.rgb(0,151,145));outer.setStroke(dp(3),Color.rgb(255,196,0));bubble.setBackground(outer);bubble.setElevation(dp(12));
+  ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);bubble.addView(logo,new FrameLayout.LayoutParams(dp(27),dp(27),Gravity.CENTER));logo.setContentDescription("Logo resmi JAJANINfood");
+  root=bubble;int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
+  params=new WindowManager.LayoutParams(dp(48),dp(48),type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
+  params.gravity=Gravity.TOP|Gravity.LEFT;params.x=ax-dp(24);params.y=ay-dp(24);
+  bubble.setOnTouchListener(new View.OnTouchListener(){int sx,sy;float dx,dy;boolean drag;
+   public boolean onTouch(View v,MotionEvent e){if(e.getAction()==MotionEvent.ACTION_DOWN){sx=params.x;sy=params.y;dx=e.getRawX();dy=e.getRawY();drag=false;return true;}
+    if(e.getAction()==MotionEvent.ACTION_MOVE){int x=(int)(e.getRawX()-dx),y=(int)(e.getRawY()-dy);if(Math.abs(x)>dp(5)||Math.abs(y)>dp(5))drag=true;if(drag){params.x=Math.max(0,Math.min(sx+x,screenW()-dp(48)));params.y=Math.max(0,Math.min(sy+y,screenH()-dp(48)));try{wm.updateViewLayout(root,params);}catch(Exception ignored){}}return true;}
+    if(e.getAction()==MotionEvent.ACTION_UP){if(drag)pref.edit().putInt("bubble_left",params.x+dp(24)).putInt("bubble_top",params.y+dp(24)).apply();else showBubble();return true;}return true;}});
+  try{wm.addView(root,params);root.setScaleX(.8f);root.setScaleY(.8f);root.setAlpha(0f);root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).setInterpolator(new DecelerateInterpolator()).start();}catch(Exception e){root=null;Log.e(TAG,"Cannot show collapsed merchant bubble",e);}
+ }
+ private void openPanel(){showBubble();refreshOrders();}
+ private void closePanel(){
+  if(root==null)return;
+  int ax=params.x+(panelOnRight?root.getWidth()-dp(24):dp(24));
+  int ay=params.y+(panelOnBottom?root.getHeight()-dp(24):dp(24));
+  getSharedPreferences(PREFS,MODE_PRIVATE).edit().putInt("bubble_left",Math.max(dp(24),Math.min(ax,screenW()-dp(24)))).putInt("bubble_top",Math.max(dp(24),Math.min(ay,screenH()-dp(24)))).apply();
+  panelExpanded=false;View old=root;old.animate().alpha(0f).scaleX(.88f).scaleY(.88f).setDuration(150).withEndAction(()->{try{wm.removeView(old);}catch(Exception ignored){}if(root==old)root=null;showCollapsedBubble();}).start();
+ }
  private void showCategory(int category,String title){detail.removeAllViews();detail.setVisibility(View.VISIBLE);detail.addView(text(title,14,Color.rgb(0,105,98),true));int shown=0;
   for(int i=0;i<orders.length();i++){JSONObject o=orders.optJSONObject(i);if(o==null)continue;String f=o.optString("fulfillment_status",""),s=o.optString("order_status","");
    boolean match=category==0&&"pending".equals(f)||category==1&&("accepted".equals(f)||"preparing".equals(f)||"ready".equals(f))||category==2&&("completed".equals(f)||"completed".equals(s))||category==3&&("rejected".equals(f)||"cancelled".equals(f)||"cancelled".equals(s));
@@ -170,7 +192,7 @@ public class FloatingMenuService extends Service {
   new Handler(Looper.getMainLooper()).post(()->{
    orders=latestOrders;storeId=sid;storeName=sname;storeOpen=isOpen;
    if(isOpen){
-    if(root==null)showBubble();
+    if(root==null)showCollapsedBubble();
     if(stateText!=null)stateText.setText("STATUS TOKO: BUKA");
     if(toggleButton!=null)toggleButton.setText("TUTUP TOKO");
     if(menu!=null)updateCounts();
