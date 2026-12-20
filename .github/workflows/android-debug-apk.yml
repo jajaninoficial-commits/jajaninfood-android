@@ -1,6 +1,9 @@
 name: Android debug APK
 
 on:
+  push:
+    branches:
+      - feature/incoming-call-ui
   pull_request:
     branches:
       - work/android-webview-foundation
