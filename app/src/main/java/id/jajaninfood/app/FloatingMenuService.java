@@ -16,6 +16,7 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 
 /** Native merchant control panel. Uses the existing official launcher J asset. */
+// Order counts and store status are refreshed periodically while this APK panel is running.
 public class FloatingMenuService extends Service {
  private static final String TAG="JAJANINfoodMenu", CHANNEL_ID="jajaninfood_floating_menu";
  private static final String SUPABASE="https://shnwuyyrfqgmlsrccoqx.supabase.co";
