@@ -190,7 +190,9 @@ public class MainActivity extends Activity {
                 webView.post(this::registerPushTokenFromWebSession);
             }
         }
-        syncFloatingMenuFromSavedStoreState();
+        String savedToken = getSharedPreferences("jajaninfood_auth", MODE_PRIVATE)
+                .getString("access_token", "");
+        if (!savedToken.isEmpty()) syncMerchantFloatingMenuFromSession(savedToken);
     }
 
     private void handleIncomingOrderIntent(Intent intent) {
@@ -292,13 +294,79 @@ public class MainActivity extends Activity {
     private final class StoreOverlayBridge {
         @JavascriptInterface
         public void setStoreState(boolean storeActive, int visibleProductCount) {
-            final boolean shouldShow = storeActive && visibleProductCount > 0;
-            runOnUiThread(() -> {
-                if (webView == null || webView.getUrl() == null
-                        || !isJajaninOrigin(Uri.parse(webView.getUrl()))) return;
-                setFloatingMenuEnabled(shouldShow);
-            });
+            // The native Android panel is controlled by the authenticated merchant
+            // session and Supabase store ownership, never by website UI state.
+            // Keep this bridge for backward compatibility with older website builds.
+            android.util.Log.d("JAJANINfoodMenu", "Website store-state hint ignored; native session sync is authoritative.");
         }
+    }
+
+    private void syncMerchantFloatingMenuFromSession(String accessToken) {
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                URL userUrl = new URL(SUPABASE_URL + "/auth/v1/user");
+                connection = (HttpURLConnection) userUrl.openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(12000);
+                connection.setReadTimeout(12000);
+                connection.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+                connection.setRequestProperty("Authorization", "Bearer " + accessToken);
+                int userStatus = connection.getResponseCode();
+                if (userStatus == 401 || userStatus == 403) {
+                    setNativeMerchantPanelEnabled(false);
+                    return;
+                }
+                if (userStatus < 200 || userStatus >= 300) {
+                    throw new java.io.IOException("Supabase auth returned HTTP " + userStatus);
+                }
+                java.io.InputStream userStream = connection.getInputStream();
+                java.io.ByteArrayOutputStream userBytes = new java.io.ByteArrayOutputStream();
+                byte[] buffer = new byte[2048];
+                int count;
+                while ((count = userStream.read(buffer)) != -1) userBytes.write(buffer, 0, count);
+                JSONObject user = new JSONObject(userBytes.toString("UTF-8"));
+                String ownerId = user.optString("id", "");
+                connection.disconnect();
+                connection = null;
+                if (ownerId.isEmpty()) {
+                    setNativeMerchantPanelEnabled(false);
+                    return;
+                }
+
+                URL storesUrl = new URL(SUPABASE_URL
+                        + "/rest/v1/seller_stores?select=id&owner_id=eq." + Uri.encode(ownerId) + "&limit=1");
+                connection = (HttpURLConnection) storesUrl.openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(12000);
+                connection.setReadTimeout(12000);
+                connection.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+                connection.setRequestProperty("Authorization", "Bearer " + accessToken);
+                int storeStatus = connection.getResponseCode();
+                if (storeStatus < 200 || storeStatus >= 300) {
+                    throw new java.io.IOException("Supabase store lookup returned HTTP " + storeStatus);
+                }
+                java.io.InputStream storeStream = connection.getInputStream();
+                java.io.ByteArrayOutputStream storeBytes = new java.io.ByteArrayOutputStream();
+                while ((count = storeStream.read(buffer)) != -1) storeBytes.write(buffer, 0, count);
+                JSONArray stores = new JSONArray(storeBytes.toString("UTF-8"));
+                setNativeMerchantPanelEnabled(stores.length() > 0);
+            } catch (Exception e) {
+                // Keep the last known state on transient network errors.
+                android.util.Log.w("JAJANINfoodMenu", "Merchant session sync failed; keeping previous panel state.", e);
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }).start();
+    }
+
+    private void setNativeMerchantPanelEnabled(boolean enabled) {
+        getSharedPreferences("jajaninfood_store_state", MODE_PRIVATE).edit()
+                .putBoolean("floating_menu_enabled", enabled).apply();
+        runOnUiThread(() -> {
+            if (enabled) startFloatingMenuIfAllowed();
+            else stopFloatingMenu();
+        });
     }
 
     private void startFloatingMenuIfAllowed() {
@@ -326,6 +394,7 @@ public class MainActivity extends Activity {
                     getSharedPreferences("jajaninfood_auth", MODE_PRIVATE).edit()
                             .putString("access_token", accessToken).apply();
                     new Thread(() -> sendPushTokenRegistration(fcmToken, accessToken)).start();
+                    syncMerchantFloatingMenuFromSession(accessToken);
                 } catch (Exception ignored) {
                     // No authenticated Supabase session is available in this WebView yet.
                 }
