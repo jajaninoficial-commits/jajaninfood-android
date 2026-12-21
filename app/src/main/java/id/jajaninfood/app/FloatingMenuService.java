@@ -151,7 +151,7 @@ public class FloatingMenuService extends Service {
     if(e.getAction()==MotionEvent.ACTION_MOVE){int x=(int)(e.getRawX()-dx),y=(int)(e.getRawY()-dy);if(Math.abs(x)>dp(5)||Math.abs(y)>dp(5))drag=true;if(drag){params.x=Math.max(0,Math.min(sx+x,screenW()-rootW));params.y=Math.max(0,Math.min(sy+y,screenH()-rootH));try{wm.updateViewLayout(root,params);}catch(Exception ignored){}}return true;}
     if(e.getAction()==MotionEvent.ACTION_UP){if(!drag){if(panelExpanded)closePanel();else openPanel();}else{int cx=params.x+(panelOnRight?rootW-dp(24):dp(24));int cy=params.y+(panelOnBottom?rootH-dp(24):dp(24));pref.edit().putInt("bubble_left",cx).putInt("bubble_top",cy).apply();}return true;}return true;}});
   try{wm.addView(root,params);root.setVisibility(View.INVISIBLE);root.setScaleX(.94f);root.setScaleY(.94f);root.setAlpha(0f);root.post(()->{root.setVisibility(View.VISIBLE);root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(new DecelerateInterpolator()).start();panelExpanded=true;});}catch(RuntimeException e){root=null;Log.e(TAG,"Cannot attach overlay",e);}
-  toggleButton.setOnClickListener(v->setStoreOpen(!storeOpen));
+  toggleButton.setOnClickListener(v->{if(storeOpen)showCloseStoreWarning();else setStoreOpen(true);});
   updateCounts();
  }
  private void showCollapsedBubble(){
@@ -234,6 +234,46 @@ public class FloatingMenuService extends Service {
   }
   for(int i=0;i<categoryCountBadges.length;i++)if(categoryCountBadges[i]!=null)categoryCountBadges[i].setText(String.valueOf(counts[i]));
   if(stateText!=null)stateText.setText(storeOpen?"●  TOKO BUKA":"●  TOKO TUTUP");
+ }
+ private int unfinishedOrderCount(){
+  int count=0;
+  for(int i=0;i<orders.length();i++){
+   JSONObject o=orders.optJSONObject(i);if(o==null)continue;
+   String f=o.optString("fulfillment_status","").toLowerCase();
+   String status=o.optString("order_status","").toLowerCase();
+   boolean finished="completed".equals(f)||"completed".equals(status)
+     ||"rejected".equals(f)||"rejected".equals(status)
+     ||"cancelled".equals(f)||"cancelled".equals(status);
+   if(!finished)count++;
+  }
+  return count;
+ }
+ private void showCloseStoreWarning(){
+  int unfinished=unfinishedOrderCount();
+  if(unfinished==0){setStoreOpen(false);return;}
+  if(detail==null)return;
+  detail.removeAllViews();
+  detail.setVisibility(View.VISIBLE);
+  LinearLayout warning=new LinearLayout(this);
+  warning.setOrientation(LinearLayout.VERTICAL);
+  warning.setPadding(dp(11),dp(10),dp(11),dp(10));
+  GradientDrawable warningBg=new GradientDrawable();
+  warningBg.setColor(Color.rgb(255,245,190));
+  warningBg.setCornerRadius(dp(12));
+  warningBg.setStroke(dp(1),Color.rgb(255,205,45));
+  warning.setBackground(warningBg);
+  TextView heading=text("PERHATIAN",13,Color.rgb(105,75,0),true);
+  warning.addView(heading);
+  TextView message=text("Masih terdapat "+unfinished+" pesanan yang belum selesai.\\n\\nMenutup toko akan menghentikan pesanan baru. Pesanan yang sudah diterima tetap harus diselesaikan.",11,Color.rgb(75,62,25),false);
+  message.setPadding(0,dp(5),0,dp(5));
+  warning.addView(message);
+  detail.addView(warning,new LinearLayout.LayoutParams(-1,-2));
+  Button confirm=button("TUTUP TOKO SEKARANG",Color.rgb(255,205,45),Color.rgb(45,45,35));
+  detail.addView(confirm);
+  confirm.setOnClickListener(v->{detail.setVisibility(View.GONE);setStoreOpen(false);});
+  Button cancel=button("BATAL",Color.rgb(0,137,128),Color.WHITE);
+  detail.addView(cancel);
+  cancel.setOnClickListener(v->detail.setVisibility(View.GONE));
  }
  private void setStoreOpen(boolean open){
   if(storeUpdateInFlight)return;
