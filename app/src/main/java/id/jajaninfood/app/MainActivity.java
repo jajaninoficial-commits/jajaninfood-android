@@ -443,7 +443,7 @@ public class MainActivity extends Activity {
         String script = "(function(){"
             + "if(window.__jajaninNativeStoreControlsInstalled)return;window.__jajaninNativeStoreControlsInstalled=true;"
             + "function norm(s){return (s||'').replace(/\\s+/g,' ').trim().toLowerCase();}"
-            + "function add(){try{var bridge=window.JAJANINfoodNative;if(!bridge||!bridge.setStoreOpenFromProfile)return false;"
+            + "function add(){try{if(document.hidden)return false;var bridge=window.JAJANINfoodNative;if(!bridge||!bridge.setStoreOpenFromProfile)return false;"
             + "var phrase='status toko ditampilkan otomatis dari sistem jajaninfood';"
             + "if(norm(document.body&&document.body.innerText).indexOf(phrase)<0)return false;"
             + "var all=[].slice.call(document.querySelectorAll('div,section,article'));"
@@ -461,7 +461,7 @@ public class MainActivity extends Activity {
             + "function update(){var t=norm(card.innerText);var isOpen=/online/.test(t)&&!/offline/.test(t);var b=wrap.querySelector('#jajanin-native-store-toggle');if(!b)return;b.setAttribute('data-next-open',String(!isOpen));b.textContent=isOpen?'TUTUP TOKO':'BUKA TOKO';b.style.background=isOpen?'#ffd12e':'#d8f5e9';}"
             + "update();return true;"
             + "}catch(e){return false;}}"
-            + "add();window.setInterval(add,2500);"
+            + "add();window.setInterval(add,6000);"
             + "})();";
         view.evaluateJavascript(script, null);
     }
