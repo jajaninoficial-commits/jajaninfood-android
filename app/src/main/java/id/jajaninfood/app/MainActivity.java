@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
     private int specialPermissionStep = 0;
     private boolean permissionWizardStartedThisSession = false;
     private String pendingOrderId;
+    private Boolean pendingNativeStoreOpenAfterPermission = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -359,16 +360,26 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setStoreOpenFromProfile(boolean open) {
             runOnUiThread(() -> {
-                Intent service = new Intent(MainActivity.this, FloatingMenuService.class);
-                service.setAction(FloatingMenuService.ACTION_SET_STORE_OPEN);
-                service.putExtra("is_open", open);
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service);
-                    else startService(service);
-                    Toast.makeText(MainActivity.this, open ? "Memproses buka toko..." : "Memproses tutup toko...", Toast.LENGTH_SHORT).show();
-                } catch (RuntimeException e) {
-                    Toast.makeText(MainActivity.this, "Panel mitra belum aktif. Aktifkan izin layar mengambang.", Toast.LENGTH_LONG).show();
+                if (open && Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(MainActivity.this)) {
+                    pendingNativeStoreOpenAfterPermission = true;
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Aktifkan panel mengambang")
+                            .setMessage("JAJANINfood perlu izin Tampil di atas aplikasi lain agar panel toko muncul setelah toko dibuka. Aktifkan izin tersebut, lalu aplikasi akan melanjutkan proses buka toko.")
+                            .setNegativeButton("BATAL", (dialog, which) -> pendingNativeStoreOpenAfterPermission = null)
+                            .setPositiveButton("BUKA PENGATURAN", (dialog, which) -> {
+                                try {
+                                    startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                            Uri.parse("package:" + getPackageName())), OVERLAY_SETTINGS_REQUEST);
+                            } catch (RuntimeException e) {
+                                    pendingNativeStoreOpenAfterPermission = null;
+                                    Toast.makeText(MainActivity.this, "Pengaturan izin layar mengambang tidak dapat dibuka.", Toast.LENGTH_LONG).show();
+                                }
+                            })
+                            .setOnCancelListener(dialog -> pendingNativeStoreOpenAfterPermission = null)
+                            .show();
+                    return;
                 }
+                startNativeStoreOpenRequest(open);
             });
         }
 
@@ -399,6 +410,20 @@ public class MainActivity extends Activity {
             // session and Supabase store ownership, never by website UI state.
             // Keep this bridge for backward compatibility with older website builds.
             android.util.Log.d("JAJANINfoodMenu", "Website store-state hint ignored; native session sync is authoritative.");
+        }
+    }
+
+    private void startNativeStoreOpenRequest(boolean open) {
+        Intent service = new Intent(this, FloatingMenuService.class);
+        service.setAction(FloatingMenuService.ACTION_SET_STORE_OPEN);
+        service.putExtra("is_open", open);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service);
+            else startService(service);
+            Toast.makeText(this, open ? "Memproses buka toko..." : "Memproses tutup toko...", Toast.LENGTH_SHORT).show();
+        } catch (RuntimeException e) {
+            android.util.Log.e("JAJANINfoodMenu", "Unable to start store panel service", e);
+            Toast.makeText(this, "Panel toko gagal dijalankan. Periksa izin layar mengambang dan coba lagi.", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -581,10 +606,17 @@ public class MainActivity extends Activity {
         } else if (requestCode == OVERLAY_SETTINGS_REQUEST) {
             specialPermissionStep = 4;
             if (!Settings.canDrawOverlays(this)) {
-                Toast.makeText(this, "Layar mengambang belum diizinkan. Notifikasi panggilan tetap tersedia.", Toast.LENGTH_LONG).show();
+                pendingNativeStoreOpenAfterPermission = null;
+                Toast.makeText(this, "Izin layar mengambang belum aktif. Panel toko belum dapat ditampilkan.", Toast.LENGTH_LONG).show();
             } else {
-                Toast.makeText(this, "Layar mengambang JAJANINfood aktif.", Toast.LENGTH_SHORT).show();
-                syncFloatingMenuFromSavedStoreState();
+                Toast.makeText(this, "Izin layar mengambang aktif.", Toast.LENGTH_SHORT).show();
+                if (pendingNativeStoreOpenAfterPermission != null) {
+                    boolean requestedOpen = pendingNativeStoreOpenAfterPermission;
+                    pendingNativeStoreOpenAfterPermission = null;
+                    startNativeStoreOpenRequest(requestedOpen);
+                } else {
+                    syncFloatingMenuFromSavedStoreState();
+                }
             }
             showPermissionWizardSummary();
         }
