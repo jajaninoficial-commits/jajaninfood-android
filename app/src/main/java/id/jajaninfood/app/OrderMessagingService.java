@@ -79,7 +79,7 @@ public class OrderMessagingService extends FirebaseMessagingService {
                 Log.i("JAJANINfoodPush", "Duplicate call ignored for order " + orderId);
                 return;
             }
-            showIncomingCall(orderId, title, body);
+            showIncomingCall(orderId, title, body, "driver_assignment_call".equals(type));
         } else if ("order_update".equals(type) || "delivery_update".equals(type)
                 || "driver_accepted".equals(type)) {
             showOrderUpdate(orderId, title, body);
@@ -98,7 +98,7 @@ public class OrderMessagingService extends FirebaseMessagingService {
         return false;
     }
 
-    private void showIncomingCall(String orderId, String title, String body) {
+    private void showIncomingCall(String orderId, String title, String body, boolean driverCall) {
         // Use one incoming-call surface: the full-screen call notification below.
         // Starting OrderOverlayService here created a second, competing call panel.
 
@@ -109,6 +109,7 @@ public class OrderMessagingService extends FirebaseMessagingService {
         callIntent.putExtra("order_id", orderId);
         callIntent.putExtra("order_title", title);
         callIntent.putExtra("order_body", body);
+        callIntent.putExtra("driver_call", driverCall);
         callIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
                 | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         int requestCode = orderId.hashCode();
