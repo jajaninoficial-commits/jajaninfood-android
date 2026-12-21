@@ -192,7 +192,7 @@ public class FloatingMenuService extends Service {
   String userRaw=request("GET","/auth/v1/user",null,token);
   String owner=new JSONObject(userRaw).optString("id","");
   if(owner.isEmpty()){throw new Exception("Authenticated user ID is empty");}
-  String storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&owner_id=eq."+owner+"&limit=1",null,token);
+  String storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&owner_id=eq."+owner+"&verification_status=eq.approved&is_active=eq.true&limit=1",null,token);
   JSONArray stores=new JSONArray(storesRaw);
   if(stores.length()==0){Log.w(TAG,"No seller store found for authenticated owner");new Handler(Looper.getMainLooper()).post(this::stopSelf);return;}
   JSONObject st=stores.getJSONObject(0);
