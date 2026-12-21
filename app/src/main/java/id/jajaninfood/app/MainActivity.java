@@ -114,6 +114,7 @@ public class MainActivity extends Activity {
                             + "}"
                              + "})()";
                     view.evaluateJavascript(hideLegacyFloatingLogo, null);
+                    injectNativeStoreControls(view);
                     registerPushTokenFromWebSession();
                     startSupabaseSessionMonitor();
                     deliverIncomingOrderToWeb();
@@ -344,6 +345,22 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void setStoreOpenFromProfile(boolean open) {
+            runOnUiThread(() -> {
+                Intent service = new Intent(MainActivity.this, FloatingMenuService.class);
+                service.setAction(FloatingMenuService.ACTION_SET_STORE_OPEN);
+                service.putExtra("is_open", open);
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service);
+                    else startService(service);
+                    Toast.makeText(MainActivity.this, open ? "Memproses buka toko..." : "Memproses tutup toko...", Toast.LENGTH_SHORT).show();
+                } catch (RuntimeException e) {
+                    Toast.makeText(MainActivity.this, "Panel mitra belum aktif. Aktifkan izin layar mengambang.", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void setStoreState(boolean storeActive, int visibleProductCount) {
             // The native Android panel is controlled by the authenticated merchant
             // session and Supabase store ownership, never by website UI state.
@@ -376,6 +393,24 @@ public class MainActivity extends Activity {
         } catch (RuntimeException e) {
             android.util.Log.w("JAJANINfoodMenu", "Unable to start merchant floating logo", e);
         }
+    }
+
+
+    private void injectNativeStoreControls(WebView view) {
+        String script = "(function(){"
+            + "if(window.__jajaninNativeStoreControls)return;window.__jajaninNativeStoreControls=true;"
+            + "function add(){try{if(!window.JAJANINfoodNative||!window.JAJANINfoodNative.setStoreOpenFromProfile)return;"
+            + "var nodes=[].slice.call(document.querySelectorAll('h1,h2,h3,h4,div,section,article'));"
+            + "var heading=nodes.find(function(n){return n.children.length<4&&/Status Toko/i.test((n.innerText||'').trim())});"
+            + "if(!heading)return;var card=heading.closest('section,article')||heading.parentElement.parentElement||heading.parentElement;"
+            + "if(!card||card.querySelector('#jajanin-native-store-controls'))return;"
+            + "var wrap=document.createElement('div');wrap.id='jajanin-native-store-controls';"
+            + "wrap.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;padding:12px;border:1px solid #9adbd2;border-radius:12px;background:#f0fffb';"
+            + "var label=document.createElement('div');label.textContent='KONTROL TOKO KHUSUS APLIKASI ANDROID';label.style.cssText='width:100%;font-weight:700;font-size:12px;color:#087c74';wrap.appendChild(label);"
+            + "function btn(txt,color,open){var b=document.createElement('button');b.type='button';b.textContent=txt;b.style.cssText='flex:1;min-width:110px;border:0;border-radius:9px;padding:12px 8px;background:'+color+';color:#173b36;font-weight:700';b.onclick=function(){if(confirm((open?'Buka':'Tutup')+' toko sekarang?'))window.JAJANINfoodNative.setStoreOpenFromProfile(open)};wrap.appendChild(b)}"
+            + "btn('BUKA TOKO','#ffd12e',true);btn('TUTUP TOKO','#e6f4f1',false);card.appendChild(wrap);"
+            + "}catch(e){}}add();new MutationObserver(add).observe(document.body,{childList:true,subtree:true});})();";
+        view.evaluateJavascript(script, null);
     }
 
     private void startSupabaseSessionMonitor() {
