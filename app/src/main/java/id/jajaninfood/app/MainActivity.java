@@ -451,7 +451,7 @@ public class MainActivity extends Activity {
             + "update();return true;"
             + "}catch(e){return false;}}"
             + "add();var attempts=0;var timer=window.setInterval(function(){attempts++;if(add()||attempts>=60)window.clearInterval(timer)},1000);"
-            + "new MutationObserver(function(){add()}).observe(document.documentElement,{childList:true,subtree:true,characterData:true});})();";
+            + "})();";
         view.evaluateJavascript(script, null);
     }
 
