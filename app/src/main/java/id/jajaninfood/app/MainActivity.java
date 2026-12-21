@@ -428,7 +428,7 @@ public class MainActivity extends Activity {
             + "b.onclick=function(){var open=b.getAttribute('data-next-open')==='true';if(!confirm((open?'Buka':'Tutup')+' toko sekarang?'))return;b.disabled=true;b.textContent='MENYIMPAN...';bridge.setStoreOpenFromProfile(open);window.setTimeout(function(){b.disabled=false;update()},2500)};"
             + "card.appendChild(wrap);}"
             + "function update(){var t=norm(card.innerText);var isOpen=/online/.test(t)&&!/offline/.test(t);var b=wrap.querySelector('#jajanin-native-store-toggle');if(!b)return;b.setAttribute('data-next-open',String(!isOpen));b.textContent=isOpen?'TUTUP TOKO':'BUKA TOKO';b.style.background=isOpen?'#ffd12e':'#d8f5e9';}"
-            + "var label=isOpen?'TUTUP TOKO':'BUKA TOKO';if(b.textContent!==label)b.textContent=label;return true;"
+            + "update();return true;"
             + "}catch(e){return false;}}"
             + "add();var attempts=0;var timer=window.setInterval(function(){attempts++;if(add()||attempts>=60)window.clearInterval(timer)},1000);"
             + "})();";
