@@ -398,7 +398,15 @@ public class MainActivity extends Activity {
                     else startService(service);
                     // Re-read the authoritative store state and refresh buyer catalog
                     // after the native service has had time to commit the RPC.
-                    if (webView != null) webView.postDelayed(() -> refreshStoreUiAfterNativeToggle(0), 1800);
+                    if (webView != null) {
+                        // End the temporary loading state and show the requested action.
+                        // The following page refresh reconciles this with the server status.
+                        String desired = open ? "true" : "false";
+                        webView.postDelayed(() -> {
+                            webView.evaluateJavascript("(function(){var b=document.getElementById('jajanin-native-store-toggle');if(!b)return;b.setAttribute('data-native-open'," + desired + ");b.removeAttribute('data-pending');b.disabled=false;b.textContent=" + JSONObject.quote(open ? "TUTUP TOKO" : "BUKA TOKO") + ";b.setAttribute('data-next-open'," + (!open) + ");})()", null);
+                            refreshStoreUiAfterNativeToggle(0);
+                        }, 2200);
+                    }
                     Toast.makeText(MainActivity.this, open ? "Memproses buka toko..." : "Memproses tutup toko...", Toast.LENGTH_SHORT).show();
                 } catch (RuntimeException e) {
                     Toast.makeText(MainActivity.this, "Panel mitra belum aktif. Aktifkan izin layar mengambang.", Toast.LENGTH_LONG).show();
@@ -485,7 +493,9 @@ public class MainActivity extends Activity {
             + "var button=wrap.querySelector('#jajanin-native-store-toggle');if(!button)return false;"
             + "updateButton(card,button);return true;}"
             + "function updateButton(card,b){var t=norm(card.innerText||card.textContent);"
-            + "var isOpen=/online/.test(t)&&!/offline/.test(t);var pending=b.getAttribute('data-pending');"
+            + "var isOpen=/online/.test(t)&&!/offline/.test(t);var nativeOpen=b.getAttribute('data-native-open');"
+            + "if(nativeOpen!==null){if(String(isOpen)===nativeOpen)b.removeAttribute('data-native-open');else isOpen=nativeOpen==='true';}"
+            + "var pending=b.getAttribute('data-pending');"
             + "if(pending!==null&&String(isOpen)===pending)b.removeAttribute('data-pending');"
             + "var waiting=b.hasAttribute('data-pending');b.disabled=waiting;"
             + "b.textContent=waiting?'MENYIMPAN...':(isOpen?'TUTUP TOKO':'BUKA TOKO');"
