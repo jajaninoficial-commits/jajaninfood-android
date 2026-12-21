@@ -196,12 +196,19 @@ public class FloatingMenuService extends Service {
  private void refreshOrders(){new Thread(()->{try{
   String token=getSharedPreferences("jajaninfood_auth",MODE_PRIVATE).getString("access_token","");
   if(token.isEmpty()){Log.w(TAG,"No saved merchant session token");new Handler(Looper.getMainLooper()).post(this::stopSelf);return;}
-  // Verify the signed-in account and open store first. Order-list failures must not
-  // prevent the merchant's floating logo from appearing.
-  String userRaw=request("GET","/auth/v1/user",null,token);
-  String owner=new JSONObject(userRaw).optString("id","");
-  if(owner.isEmpty()){throw new Exception("Authenticated user ID is empty");}
-  String storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&owner_id=eq."+owner+"&limit=1",null,token);
+  // Reuse the verified store ID after the first successful load. This removes
+  // one network round-trip on every later panel start/refresh.
+  android.content.SharedPreferences cached=getSharedPreferences(PREFS,MODE_PRIVATE);
+  String cachedStoreId=cached.getString("store_id","");
+  String storesRaw;
+  if(!cachedStoreId.isEmpty()){
+   storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&id=eq."+cachedStoreId+"&limit=1",null,token);
+  }else{
+   String userRaw=request("GET","/auth/v1/user",null,token);
+   String owner=new JSONObject(userRaw).optString("id","");
+   if(owner.isEmpty()){throw new Exception("Authenticated user ID is empty");}
+   storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&owner_id=eq."+owner+"&limit=1",null,token);
+  }
   JSONArray stores=new JSONArray(storesRaw);
   if(stores.length()==0){Log.w(TAG,"No seller store found for authenticated owner");new Handler(Looper.getMainLooper()).post(this::stopSelf);return;}
   JSONObject st=stores.getJSONObject(0);
@@ -218,8 +225,9 @@ public class FloatingMenuService extends Service {
   }
   final String sid=id,sname=name;final boolean isOpen=open;final JSONArray latestOrders=arr;
   new Handler(Looper.getMainLooper()).post(()->{
+   if(storeUpdateInFlight)return;
    orders=latestOrders;storeId=sid;storeName=sname;storeOpen=isOpen;
-   getSharedPreferences(PREFS,MODE_PRIVATE).edit().putBoolean("store_open",isOpen).apply();
+   getSharedPreferences(PREFS,MODE_PRIVATE).edit().putBoolean("store_open",isOpen).putString("store_id",sid).putString("store_name",sname).apply();
    if(!isOpen){
     refreshHandler.removeCallbacks(refreshTask);removeBubble();stopSelf();return;
    }
@@ -323,7 +331,7 @@ public class FloatingMenuService extends Service {
    if(confirmed!=open)throw new Exception("Server belum mengonfirmasi perubahan status toko.");
    new Handler(Looper.getMainLooper()).post(()->{
     storeUpdateInFlight=false;storeOpen=confirmed;
-    getSharedPreferences(PREFS,MODE_PRIVATE).edit().putBoolean("store_open",confirmed).apply();
+    getSharedPreferences(PREFS,MODE_PRIVATE).edit().putBoolean("store_open",confirmed).putString("store_id",storeId).putString("store_name",storeName).apply();
     if(stateText!=null)stateText.setText(confirmed?"●  TOKO BUKA":"●  TOKO TUTUP");
     if(toggleButton!=null){toggleButton.setText(confirmed?"TUTUP TOKO":"BUKA TOKO");toggleButton.setEnabled(true);}
     Toast.makeText(this,confirmed?"Toko berhasil dibuka":"Toko berhasil ditutup",Toast.LENGTH_SHORT).show();
