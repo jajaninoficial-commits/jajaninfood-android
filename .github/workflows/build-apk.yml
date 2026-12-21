@@ -41,3 +41,5 @@ jobs:
           name: JAJANINfood-Release-APK
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+# Rebuild requested for the latest floating-menu warning update.
