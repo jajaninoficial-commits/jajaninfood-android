@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - work/android-webview-foundation
+      - feature/store-status-realtime-sync
 
 permissions:
   contents: read
