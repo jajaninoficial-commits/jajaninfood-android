@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - fix/webview-touch-freeze
+      - fix/floating-panel-overlay-permission
 
 permissions:
   contents: read
