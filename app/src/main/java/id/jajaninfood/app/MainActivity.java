@@ -354,6 +354,8 @@ public class MainActivity extends Activity {
             if (accessToken == null || accessToken.trim().isEmpty()) return;
             getSharedPreferences("jajaninfood_auth", MODE_PRIVATE).edit()
                     .putString("access_token", accessToken).apply();
+            FirebaseMessaging.getInstance().getToken().addOnSuccessListener(fcmToken ->
+                    new Thread(() -> sendPushTokenRegistration(fcmToken, accessToken)).start());
             runOnUiThread(() -> syncMerchantFloatingMenuFromSession(accessToken));
         }
 
@@ -453,7 +455,7 @@ public class MainActivity extends Activity {
         if (webView == null) return;
         // SPA login does not reload the page; watch localStorage for the new session.
         String script = "(function(){if(window.__jajaninSessionMonitor)return;"
-                + "window.__jajaninSessionMonitor=true;var last='';"
+                + "window.__jajaninSessionMonitor=true;var last='';var initialized=false;"
                 + "function check(){try{var token='';for(var i=0;i<localStorage.length;i++){"
                 + "var k=localStorage.key(i);if(k&&k.endsWith('-auth-token')){"
                 + "var s=JSON.parse(localStorage.getItem(k)||'{}');"
@@ -461,9 +463,10 @@ public class MainActivity extends Activity {
                 + "if(token&&token!==last){last=token;"
                 + "if(window.JAJANINfoodNative&&window.JAJANINfoodNative.onSupabaseSession)"
                 + "window.JAJANINfoodNative.onSupabaseSession(token);}"
-                + "else if(!token&&last){last='';"
+                + "else if(!token&&(!initialized||last)){last='';"
                 + "if(window.JAJANINfoodNative&&window.JAJANINfoodNative.onSupabaseLogout)"
-                + "window.JAJANINfoodNative.onSupabaseLogout();}}"
+                + "window.JAJANINfoodNative.onSupabaseLogout();}"
+                + "initialized=true;}"
                 + "catch(e){}}check();window.setInterval(check,1200);})()";
         webView.evaluateJavascript(script, null);
     }
