@@ -398,18 +398,23 @@ public class MainActivity extends Activity {
 
     private void injectNativeStoreControls(WebView view) {
         String script = "(function(){"
-            + "if(window.__jajaninNativeStoreControls)return;window.__jajaninNativeStoreControls=true;"
-            + "function add(){try{if(!window.JAJANINfoodNative||!window.JAJANINfoodNative.setStoreOpenFromProfile)return;"
+            + "if(window.__jajaninNativeStoreControlsInstalled)return;window.__jajaninNativeStoreControlsInstalled=true;"
+            + "function add(){try{if(!window.JAJANINfoodNative||!window.JAJANINfoodNative.setStoreOpenFromProfile)return false;"
             + "var nodes=[].slice.call(document.querySelectorAll('h1,h2,h3,h4,div,section,article'));"
-            + "var heading=nodes.find(function(n){return n.children.length<4&&/Status Toko/i.test((n.innerText||'').trim())});"
-            + "if(!heading)return;var card=heading.closest('section,article')||heading.parentElement.parentElement||heading.parentElement;"
-            + "if(!card||card.querySelector('#jajanin-native-store-controls'))return;"
+            + "var heading=nodes.find(function(n){var t=(n.innerText||'').trim();return n.children.length<4&&/^.{0,4}Status Toko/i.test(t)});"
+            + "if(!heading)return false;"
+            + "var card=heading.closest('section,article');"
+            + "if(!card){var p=heading;for(var j=0;j<5&&p;j++,p=p.parentElement){var t=(p.innerText||'');if(/Status toko ditampilkan otomatis/i.test(t)&&/ONLINE|OFFLINE/i.test(t)){card=p;break;}}}"
+            + "if(!card)card=heading.parentElement&&heading.parentElement.parentElement||heading.parentElement;"
+            + "if(!card||card.querySelector('#jajanin-native-store-controls'))return !!card;"
             + "var wrap=document.createElement('div');wrap.id='jajanin-native-store-controls';"
             + "wrap.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;padding:12px;border:1px solid #9adbd2;border-radius:12px;background:#f0fffb';"
             + "var label=document.createElement('div');label.textContent='KONTROL TOKO KHUSUS APLIKASI ANDROID';label.style.cssText='width:100%;font-weight:700;font-size:12px;color:#087c74';wrap.appendChild(label);"
             + "function btn(txt,color,open){var b=document.createElement('button');b.type='button';b.textContent=txt;b.style.cssText='flex:1;min-width:110px;border:0;border-radius:9px;padding:12px 8px;background:'+color+';color:#173b36;font-weight:700';b.onclick=function(){if(confirm((open?'Buka':'Tutup')+' toko sekarang?'))window.JAJANINfoodNative.setStoreOpenFromProfile(open)};wrap.appendChild(b)}"
-            + "btn('BUKA TOKO','#ffd12e',true);btn('TUTUP TOKO','#e6f4f1',false);card.appendChild(wrap);"
-            + "}catch(e){}}add();new MutationObserver(add).observe(document.body,{childList:true,subtree:true});})();";
+            + "btn('BUKA TOKO','#ffd12e',true);btn('TUTUP TOKO','#e6f4f1',false);card.appendChild(wrap);return true;"
+            + "}catch(e){return false;}}"
+            + "add();var attempts=0;var timer=setInterval(function(){attempts++;if(add()||attempts>=60)clearInterval(timer)},1000);"
+            + "new MutationObserver(function(){add()}).observe(document.documentElement,{childList:true,subtree:true});})();";
         view.evaluateJavascript(script, null);
     }
 
