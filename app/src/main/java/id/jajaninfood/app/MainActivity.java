@@ -373,9 +373,9 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public boolean getStoreOpenStatus() {
-            return getSharedPreferences("jajaninfood_floating_menu", MODE_PRIVATE)
-                    .getBoolean("store_open", false);
+        public String getStoreOpenStatus() {
+            android.content.SharedPreferences prefs = getSharedPreferences("jajaninfood_floating_menu", MODE_PRIVATE);
+            return prefs.contains("store_open") ? String.valueOf(prefs.getBoolean("store_open", false)) : "";
         }
 
         @JavascriptInterface
@@ -447,7 +447,7 @@ public class MainActivity extends Activity {
             + "var b=document.createElement('button');b.type='button';b.id='jajanin-native-store-toggle';b.style.cssText='width:100%;border:0;border-radius:10px;padding:13px 10px;background:#ffd12e;color:#173b36;font-weight:800;font-size:14px';wrap.appendChild(b);"
             + "b.onclick=function(){var open=b.getAttribute('data-next-open')==='true';if(!confirm((open?'Buka':'Tutup')+' toko sekarang?'))return;b.disabled=true;b.textContent='MENYIMPAN...';bridge.setStoreOpenFromProfile(open);window.setTimeout(function(){b.disabled=false;update()},2500)};"
             + "card.appendChild(wrap);}"
-            + "function update(){var isOpen=bridge.getStoreOpenStatus();var b=wrap.querySelector('#jajanin-native-store-toggle');if(!b)return;b.setAttribute('data-next-open',String(!isOpen));b.textContent=isOpen?'TUTUP TOKO':'BUKA TOKO';b.style.background=isOpen?'#ffd12e':'#d8f5e9';}"
+            + "function update(){var saved=bridge.getStoreOpenStatus();var t=norm(card.innerText);var isOpen=saved==='true'?true:saved==='false'?false:/online/.test(t)&&!/offline/.test(t);var b=wrap.querySelector('#jajanin-native-store-toggle');if(!b)return;b.setAttribute('data-next-open',String(!isOpen));b.textContent=isOpen?'TUTUP TOKO':'BUKA TOKO';b.style.background=isOpen?'#ffd12e':'#d8f5e9';}"
             + "update();return true;"
             + "}catch(e){return false;}}"
             + "add();var attempts=0;var timer=window.setInterval(function(){attempts++;if(add()||attempts>=60)window.clearInterval(timer)},1000);"
