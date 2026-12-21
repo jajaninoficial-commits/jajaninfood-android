@@ -75,7 +75,11 @@ public class OrderMessagingService extends FirebaseMessagingService {
 
         createNotificationChannel(this);
         if ("new_order_call".equals(type) || "driver_assignment_call".equals(type)) {
-            showIncomingCall(orderId, title, body);
+            if (isDuplicateCall(orderId, type)) {
+                Log.i("JAJANINfoodPush", "Duplicate call ignored for order " + orderId);
+                return;
+            }
+            showIncomingCall(orderId, title, body, "driver_assignment_call".equals(type));
         } else if ("order_update".equals(type) || "delivery_update".equals(type)
                 || "driver_accepted".equals(type)) {
             showOrderUpdate(orderId, title, body);
@@ -84,18 +88,19 @@ public class OrderMessagingService extends FirebaseMessagingService {
         }
     }
 
-    private void showIncomingCall(String orderId, String title, String body) {
-        Intent overlayService = new Intent(this, OrderOverlayService.class);
-        overlayService.putExtra("order_id", orderId);
-        overlayService.putExtra("order_title", title);
-        overlayService.putExtra("order_body", body);
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(overlayService);
-            else startService(overlayService);
-        } catch (RuntimeException e) {
-            Log.e("JAJANINfoodPush", "Could not start foreground overlay service", e);
-            OrderOverlay.show(this, orderId, title, body);
-        }
+    private boolean isDuplicateCall(String orderId, String type) {
+        android.content.SharedPreferences prefs = getSharedPreferences("jajaninfood_push_dedupe", MODE_PRIVATE);
+        String key = "call_" + type + "_" + orderId;
+        long now = System.currentTimeMillis();
+        long previous = prefs.getLong(key, 0L);
+        if (previous > 0L && now - previous >= 0L && now - previous < 45000L) return true;
+        prefs.edit().putLong(key, now).apply();
+        return false;
+    }
+
+    private void showIncomingCall(String orderId, String title, String body, boolean driverCall) {
+        // Use one incoming-call surface: the full-screen call notification below.
+        // Starting OrderOverlayService here created a second, competing call panel.
 
         NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager == null) return;
@@ -104,6 +109,7 @@ public class OrderMessagingService extends FirebaseMessagingService {
         callIntent.putExtra("order_id", orderId);
         callIntent.putExtra("order_title", title);
         callIntent.putExtra("order_body", body);
+        callIntent.putExtra("driver_call", driverCall);
         callIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
                 | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         int requestCode = orderId.hashCode();
@@ -124,8 +130,6 @@ public class OrderMessagingService extends FirebaseMessagingService {
                 .setAutoCancel(false)
                 .setContentIntent(fullScreen)
                 .setFullScreenIntent(fullScreen, true)
-                .setVibrate(new long[]{0, 700, 350, 700})
-                .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
                 .build();
         try {
             manager.notify(requestCode, notification);

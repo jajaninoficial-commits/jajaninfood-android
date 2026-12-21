@@ -22,6 +22,7 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.ScrollView;
 import android.widget.Toast;
@@ -44,7 +45,11 @@ public class IncomingOrderActivity extends Activity {
     private Button acceptButton;
     private Button rejectButton;
     private TextView assignmentDetails;
-    private static final int TEAL = Color.rgb(0, 137, 128);
+    private String sellerStoreId;
+    private Button sellerAcceptButton;
+    private Button sellerRejectButton;
+    private static final int TEAL = Color.rgb(0, 153, 145);
+    private static final int DARK_TEAL = Color.rgb(0, 112, 106);
     private static final int YELLOW = Color.rgb(255, 205, 45);
     private static final String SUPABASE_URL = "https://shnwuyyrfqgmlsrccoqx.supabase.co";
     private static final String SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNobnd1eXlyZnFnbWxzcmNjb3F4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3MjQxMTEsImV4cCI6MjEwOTMwMDExMX0.nF3_Na-dnM5_DwCTeC6IIyUL0dkKeysebPly8U5VcIE";
@@ -64,54 +69,69 @@ public class IncomingOrderActivity extends Activity {
         orderId = getIntent().getStringExtra("order_id");
         String title = getIntent().getStringExtra("order_title");
         String body = getIntent().getStringExtra("order_body");
-        driverCall = title != null && title.toLowerCase().contains("tugas pengantaran");
+        driverCall = getIntent().getBooleanExtra("driver_call",
+                title != null && title.toLowerCase().contains("tugas pengantaran"));
         if (title == null || title.isEmpty()) title = driverCall ? "PANGGILAN TUGAS DRIVER" : "PANGGILAN PESANAN BARU";
         if (body == null || body.isEmpty()) body = "Ada tugas yang menunggu respons Anda.";
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
-        root.setPadding(dp(28), dp(40), dp(28), dp(40));
-        root.setBackgroundColor(Color.rgb(0, 91, 88));
+        root.setPadding(dp(22), dp(28), dp(22), dp(28));
+        GradientDrawable pageBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{Color.rgb(0, 177, 166), Color.rgb(0, 105, 104)});
+        root.setBackground(pageBg);
 
-        TextView brand = text("JAJANINfood", 25, Color.WHITE, true);
-        brand.setGravity(Gravity.CENTER);
-        root.addView(brand, matchWrap());
+        LinearLayout brandRow = new LinearLayout(this);
+        brandRow.setGravity(Gravity.CENTER);
+        brandRow.setOrientation(LinearLayout.HORIZONTAL);
+        ImageView brandMark = new ImageView(this);
+        brandMark.setImageResource(R.mipmap.ic_launcher);
+        brandMark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        brandRow.addView(brandMark, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        TextView brand = text("JAJANINfood", 23, Color.WHITE, true);
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        brandRow.addView(brand);
+        root.addView(brandRow, matchWrap());
 
-        TextView label = text(driverCall ? "PANGGILAN DRIVER" : "PANGGILAN PESANAN", 14, YELLOW, true);
+        TextView label = text(driverCall ? "PERMINTAAN ANTAR BARU" : "PESANAN BARU UNTUK TOKO", 13, YELLOW, true);
         label.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams lp = matchWrap();
-        lp.topMargin = dp(42);
+        lp.topMargin = dp(24);
         root.addView(label, lp);
 
-        TextView heading = text(title, 23, Color.WHITE, true);
+        TextView heading = text(driverCall ? "Ada tugas pengantaran!" : "Pesanan baru masuk!", 25, Color.WHITE, true);
         heading.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams hp = matchWrap();
-        hp.topMargin = dp(18);
+        hp.topMargin = dp(8);
         root.addView(heading, hp);
 
-        TextView detail = text(body, 16, Color.WHITE, false);
+        TextView detail = text(body, 14, Color.rgb(224, 248, 245), false);
         detail.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams dp = matchWrap();
-        dp.topMargin = dp(18);
-        root.addView(detail, dp);
+        LinearLayout.LayoutParams detailTop = matchWrap();
+        detailTop.topMargin = dp(8);
+        root.addView(detail, detailTop);
 
-        if (driverCall) {
-            assignmentDetails = text("Memuat alamat penjemputan dan tujuan...", 14, Color.WHITE, false);
-            assignmentDetails.setGravity(Gravity.START);
-            assignmentDetails.setPadding(dp(14), dp(14), dp(14), dp(14));
-            GradientDrawable infoShape = new GradientDrawable();
-            infoShape.setColor(Color.rgb(0, 112, 105));
-            infoShape.setCornerRadius(dp(14));
-            assignmentDetails.setBackground(infoShape);
-            LinearLayout.LayoutParams infoParams = matchWrap();
-            infoParams.topMargin = dp(18);
-            root.addView(assignmentDetails, infoParams);
-        }
-
+        LinearLayout infoCard = new LinearLayout(this);
+        infoCard.setOrientation(LinearLayout.VERTICAL);
+        infoCard.setPadding(dp(18), dp(18), dp(18), dp(18));
+        GradientDrawable infoShape = new GradientDrawable();
+        infoShape.setColor(Color.WHITE);
+        infoShape.setCornerRadius(dp(24));
+        infoCard.setBackground(infoShape);
+        TextView summary = text(driverCall ? "RINGKASAN PENGANTARAN" : "RINGKASAN PESANAN", 12, TEAL, true);
+        infoCard.addView(summary, matchWrap());
+        assignmentDetails = text(driverCall ? "Memuat detail pengantaran..." : "Memuat detail pesanan...", 15, Color.rgb(28, 54, 67), false);
+        assignmentDetails.setGravity(Gravity.START);
+        assignmentDetails.setLineSpacing(dp(4), 1.0f);
+        LinearLayout.LayoutParams detailParams = matchWrap();
+        detailParams.topMargin = dp(10);
+        infoCard.addView(assignmentDetails, detailParams);
+        LinearLayout.LayoutParams infoParams = matchWrap();
+        infoParams.topMargin = dp(22);
+        root.addView(infoCard, infoParams);
         TextView hint = text(driverCall
                 ? "Terima tugas untuk melanjutkan proses pengantaran."
-                : "Periksa pesanan dan berikan respons melalui aplikasi mitra.", 13,
+                : "Periksa detail pesanan, lalu terima atau tolak.", 13,
                 Color.rgb(207, 237, 231), false);
         hint.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams tip = matchWrap();
@@ -119,37 +139,37 @@ public class IncomingOrderActivity extends Activity {
         root.addView(hint, tip);
 
         if (driverCall) {
-            acceptButton = button("TERIMA TUGAS", YELLOW, Color.rgb(28, 55, 53));
+            acceptButton = button("✓   TERIMA TUGAS", YELLOW, Color.rgb(0, 75, 70));
             LinearLayout.LayoutParams ap = matchWrap();
             ap.topMargin = dp(54);
             root.addView(acceptButton, ap);
             acceptButton.setOnClickListener(v -> respondDriver(true, null));
 
-            rejectButton = button("TOLAK TUGAS", Color.TRANSPARENT, Color.WHITE);
+            rejectButton = button("✕   TOLAK TUGAS", Color.rgb(224, 53, 65), Color.WHITE);
             LinearLayout.LayoutParams rp = matchWrap();
             rp.topMargin = dp(12);
             root.addView(rejectButton, rp);
             rejectButton.setOnClickListener(v -> showRejectDialog());
         } else {
-            Button open = button("BUKA PESANAN", YELLOW, Color.rgb(28, 55, 53));
-            LinearLayout.LayoutParams op = matchWrap();
-            op.topMargin = dp(54);
-            root.addView(open, op);
-            open.setOnClickListener(v -> openOrder());
+            sellerAcceptButton = button("✓   TERIMA PESANAN", YELLOW, Color.rgb(0, 75, 70));
+            LinearLayout.LayoutParams sap = matchWrap();
+            sap.topMargin = dp(30);
+            root.addView(sellerAcceptButton, sap);
+            sellerAcceptButton.setOnClickListener(v -> respondSeller("accept", null));
 
-            Button later = button("NANTI", Color.TRANSPARENT, Color.WHITE);
-            LinearLayout.LayoutParams lp2 = matchWrap();
-            lp2.topMargin = dp(12);
-            root.addView(later, lp2);
-            later.setOnClickListener(v -> closeCall());
+            sellerRejectButton = button("TOLAK PESANAN", Color.rgb(190, 55, 55), Color.WHITE);
+            LinearLayout.LayoutParams srp = matchWrap();
+            srp.topMargin = dp(12);
+            root.addView(sellerRejectButton, srp);
+            sellerRejectButton.setOnClickListener(v -> showSellerRejectDialog());
         }
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.addView(root);
         setContentView(scroll);
-        startAlert();
-        if (driverCall) loadDriverDetails();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) startAlert();
+        if (driverCall) loadDriverDetails(); else loadSellerDetails();
     }
 
     private void loadDriverDetails() {
@@ -184,8 +204,15 @@ public class IncomingOrderActivity extends Activity {
                 double lat = data.optDouble("delivery_latitude", 0);
                 double lon = data.optDouble("delivery_longitude", 0);
                 if (lat != 0 || lon != 0) text.append("\nKoordinat: ").append(lat).append(", ").append(lon);
+                long deliveryFee = data.optLong("delivery_fee", -1);
+                double storedDistance = data.optDouble("delivery_distance_km", -1);
+                text.append("\n\nJARAK PENGANTARAN: ")
+                    .append(storedDistance > 0 ? String.format(java.util.Locale.getDefault(), "%.1f km", storedDistance) : estimatePickupDistance(stores, lat, lon));
+                text.append("\nONGKOS PENGANTARAN: ")
+                    .append(deliveryFee >= 0 ? formatRupiah(deliveryFee) : "Belum tersedia");
+                text.append("\n(Catatan: ongkos sesuai tagihan pesanan, bukan pernyataan pendapatan bersih driver.)");
                 text.append("\n\nPEMBAYARAN: ").append(data.optString("payment_method", "-"))
-                    .append("\nTOTAL: Rp").append(data.optLong("total_amount", 0));
+                    .append("\nTOTAL PESANAN: ").append(formatRupiah(data.optLong("total_amount", 0)));
                 JSONArray items = data.optJSONArray("items");
                 if (items != null && items.length() > 0) {
                     text.append("\n\nRINGKASAN BARANG");
@@ -204,6 +231,143 @@ public class IncomingOrderActivity extends Activity {
                 if (assignmentDetails != null) assignmentDetails.setText(result);
             });
         }).start();
+    }
+
+    private void loadSellerDetails() {
+        new Thread(() -> {
+            String display;
+            try {
+                String token = getSharedPreferences("jajaninfood_auth", MODE_PRIVATE)
+                        .getString("access_token", "");
+                if (token.isEmpty()) throw new Exception("Login sebagai mitra diperlukan untuk memuat detail pesanan.");
+                String raw = request(SUPABASE_URL + "/rest/v1/rpc/seller_my_order_calls_v2",
+                        "POST", token, "{}");
+                JSONArray rows = new JSONArray(raw);
+                JSONObject found = null;
+                for (int i = 0; i < rows.length(); i++) {
+                    JSONObject row = rows.getJSONObject(i);
+                    if (orderId != null && orderId.equals(row.optString("order_id"))) {
+                        found = row;
+                        break;
+                    }
+                }
+                if (found == null) throw new Exception("Detail pesanan untuk toko ini tidak ditemukan.");
+                sellerStoreId = found.optString("store_id", null);
+                StringBuilder b = new StringBuilder();
+                b.append("NOMOR PESANAN\n").append(found.optString("order_code", "-"));
+                b.append("\n\nNAMA PEMBELI\n").append(found.optString("customer_name", "Pelanggan"));
+                b.append("\n\nTOKO\n").append(found.optString("store_name", "Mitra"));
+                b.append("\n\nALAMAT PENGIRIMAN\n").append(found.optString("delivery_address", "Belum tersedia"));
+                b.append("\n\nTOTAL PRODUK TOKO\n").append(formatRupiah(found.optLong("store_subtotal", 0)));
+                JSONArray items = found.optJSONArray("items");
+                if (items != null) {
+                    b.append("\n\nRINCIAN PRODUK");
+                    for (int i = 0; i < items.length(); i++) {
+                        JSONObject item = items.getJSONObject(i);
+                        b.append("\n• ").append(item.optString("product_name", "Produk"))
+                         .append(" x").append(item.optInt("quantity", 1));
+                    }
+                }
+                display = b.toString();
+            } catch (Exception e) {
+                display = e.getMessage() == null ? "Detail pesanan belum dapat dimuat." : e.getMessage();
+            }
+            final String result = display;
+            runOnUiThread(() -> { if (assignmentDetails != null) assignmentDetails.setText(result); });
+        }).start();
+    }
+
+    private void respondSeller(String action, String note) {
+        if (orderId == null || sellerStoreId == null || sellerStoreId.isEmpty()) {
+            Toast.makeText(this, "Detail toko belum tersedia. Muat ulang panggilan.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (sellerAcceptButton != null) sellerAcceptButton.setEnabled(false);
+        if (sellerRejectButton != null) sellerRejectButton.setEnabled(false);
+        stopAlert();
+        new Thread(() -> {
+            String error = null;
+            try {
+                String token = getSharedPreferences("jajaninfood_auth", MODE_PRIVATE)
+                        .getString("access_token", "");
+                if (token.isEmpty()) throw new Exception("Sesi login mitra tidak tersedia. Login kembali.");
+                JSONObject payload = new JSONObject();
+                payload.put("p_order_id", orderId);
+                payload.put("p_store_id", sellerStoreId);
+                payload.put("p_action", action);
+                payload.put("p_note", note == null ? JSONObject.NULL : note);
+                request(SUPABASE_URL + "/rest/v1/rpc/seller_respond_order",
+                        "POST", token, payload.toString());
+            } catch (Exception e) {
+                error = e.getMessage() == null ? "Respons pesanan gagal diproses." : e.getMessage();
+            }
+            final String resultError = error;
+            runOnUiThread(() -> {
+                if (resultError != null) {
+                    if (sellerAcceptButton != null) sellerAcceptButton.setEnabled(true);
+                    if (sellerRejectButton != null) sellerRejectButton.setEnabled(true);
+                    startAlert();
+                    Toast.makeText(this, resultError, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                Toast.makeText(this, action.equals("accept") ? "Pesanan berhasil diterima." : "Pesanan ditolak.", Toast.LENGTH_LONG).show();
+                int id = orderId.hashCode();
+                ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(id);
+                finish();
+            });
+        }).start();
+    }
+
+    private void showSellerRejectDialog() {
+        EditText reason = new EditText(this);
+        reason.setHint("Tuliskan alasan penolakan");
+        reason.setMinLines(2);
+        reason.setGravity(Gravity.TOP);
+        reason.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        new AlertDialog.Builder(this)
+            .setTitle("Tolak pesanan")
+            .setMessage("Alasan penolakan wajib diisi.")
+            .setView(reason)
+            .setNegativeButton("BATAL", (d, w) -> {})
+            .setPositiveButton("KIRIM PENOLAKAN", (d, w) -> {
+                String note = reason.getText().toString().trim();
+                if (note.isEmpty()) {
+                    Toast.makeText(this, "Alasan penolakan wajib diisi.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                respondSeller("reject", note);
+            }).show();
+    }
+
+    private String estimatePickupDistance(JSONArray stores, double destinationLat, double destinationLon) {
+        if (stores == null || stores.length() == 0 || destinationLat == 0 || destinationLon == 0)
+            return "Belum tersedia";
+        double totalKm = 0;
+        double previousLat = Double.NaN, previousLon = Double.NaN;
+        for (int i = 0; i < stores.length(); i++) {
+            JSONObject store = stores.optJSONObject(i);
+            if (store == null) continue;
+            double lat = store.optDouble("latitude", 0), lon = store.optDouble("longitude", 0);
+            if (lat == 0 || lon == 0) continue;
+            if (!Double.isNaN(previousLat)) totalKm += haversineKm(previousLat, previousLon, lat, lon);
+            previousLat = lat; previousLon = lon;
+        }
+        if (Double.isNaN(previousLat)) return "Belum tersedia";
+        totalKm += haversineKm(previousLat, previousLon, destinationLat, destinationLon);
+        return String.format(java.util.Locale.getDefault(), "%.1f km (perkiraan garis lurus)", totalKm);
+    }
+
+    private double haversineKm(double lat1, double lon1, double lat2, double lon2) {
+        double r = 6371.0;
+        double dLat = Math.toRadians(lat2 - lat1), dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return 2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    private String formatRupiah(long amount) {
+        return "Rp" + String.format(java.util.Locale.getDefault(), "%,d", amount).replace(',', '.');
     }
 
     private void showRejectDialog() {
@@ -370,16 +534,16 @@ public class IncomingOrderActivity extends Activity {
     private Button button(String value, int background, int foreground) {
         Button b = new Button(this);
         b.setText(value);
-        b.setTextSize(15);
+        b.setTextSize(16);
         b.setTextColor(foreground);
         b.setAllCaps(false);
         b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(background);
-        shape.setCornerRadius(dp(16));
+        shape.setCornerRadius(dp(28));
         shape.setStroke(dp(1), background == Color.TRANSPARENT ? Color.WHITE : background);
         b.setBackground(shape);
-        b.setPadding(dp(20), dp(10), dp(20), dp(10));
+        b.setPadding(dp(20), dp(16), dp(20), dp(16));
         return b;
     }
 
@@ -388,6 +552,21 @@ public class IncomingOrderActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
     }
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent == null) return;
+        String incomingId = intent.getStringExtra("order_id");
+        if (incomingId == null || incomingId.trim().isEmpty()) return;
+        if (!incomingId.equals(orderId)) {
+            stopAlert();
+            setIntent(intent);
+            recreate();
+        } else {
+            setIntent(intent);
+        }
+    }
 
     @Override protected void onDestroy() { stopAlert(); super.onDestroy(); }
     @Override public void onBackPressed() { closeCall(); }
