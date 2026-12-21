@@ -26,7 +26,7 @@ public class FloatingMenuService extends Service {
  private final Handler refreshHandler=new Handler(Looper.getMainLooper());
  private final Runnable refreshTask=new Runnable(){@Override public void run(){if(root!=null){refreshOrders();refreshHandler.postDelayed(this,STATUS_REFRESH_MS);}}};
  private WindowManager wm; private View root; private WindowManager.LayoutParams params;
- private LinearLayout menu, detail; private TextView stateText, countsText; private Button toggleButton;
+ private LinearLayout menu, detail; private TextView stateText, countsText;
  private String storeId="",storeName="Toko Mitra"; private boolean storeOpen=false;
  private JSONArray orders=new JSONArray();
  private static final String PREFS="jajaninfood_floating_menu",KEY_X="bubble_x",KEY_Y="bubble_y";
@@ -54,7 +54,6 @@ public class FloatingMenuService extends Service {
   menu=new LinearLayout(this);menu.setOrientation(LinearLayout.VERTICAL);menu.setPadding(dp(11),dp(10),dp(11),dp(10));menu.setBackground(bg(Color.rgb(0,137,128),Color.rgb(255,196,0)));menu.setElevation(dp(14));
   menu.addView(text("JAJANINfood MITRA",15,Color.WHITE,true));
   stateText=text("STATUS TOKO: BUKA",12,Color.rgb(255,225,100),true);stateText.setGravity(Gravity.CENTER);menu.addView(stateText);
-  toggleButton=button("TUTUP TOKO",Color.rgb(255,205,45),Color.rgb(35,55,50));menu.addView(toggleButton);
   addMenuItem("PESANAN MASUK","Perlu tindakan",0);
   addMenuItem("PESANAN DIPROSES","Sedang dikerjakan",1);
   addMenuItem("PESANAN SELESAI","Status pesanan tuntas",2);
@@ -78,7 +77,6 @@ public class FloatingMenuService extends Service {
    public boolean onTouch(View v,MotionEvent e){if(e.getAction()==0){sx=params.x;sy=params.y;dx=e.getRawX();dy=e.getRawY();drag=false;return true;}
     if(e.getAction()==2){int x=(int)(e.getRawX()-dx),y=(int)(e.getRawY()-dy);if(Math.abs(x)>dp(5)||Math.abs(y)>dp(5))drag=true;if(drag){params.x=Math.max(0,sx-x);params.y=Math.max(0,sy+y);clamp();try{wm.updateViewLayout(root,params);}catch(Exception ignored){}}return true;}
     if(e.getAction()==1){if(!drag){menu.setVisibility(menu.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);detail.setVisibility(View.GONE);refreshOrders();}else pref.edit().putInt(KEY_X,params.x).putInt(KEY_Y,params.y).apply();return true;}return true;}});
-  toggleButton.setOnClickListener(v->setStoreOpen(!storeOpen));
   app.setOnClickListener(v->{Intent i=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);startActivity(i);});
   close.setOnClickListener(v->{menu.setVisibility(View.GONE);detail.setVisibility(View.GONE);});
   try{wm.addView(root,params);}catch(RuntimeException e){root=null;Log.e(TAG,"Cannot attach overlay",e);}
@@ -97,13 +95,9 @@ public class FloatingMenuService extends Service {
   String userRaw=request("GET","/auth/v1/user",null,token);String owner=new JSONObject(userRaw).optString("id","");
   if(!owner.isEmpty()){String storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&owner_id=eq."+owner+"&limit=1",null,token);JSONArray stores=new JSONArray(storesRaw);if(stores.length()>0){JSONObject st=stores.getJSONObject(0);id=st.optString("id","");name=st.optString("store_name",name);open=st.optBoolean("is_open",false);}}
   if(id.isEmpty()){new Handler(Looper.getMainLooper()).post(this::stopSelf);return;}
-  final String sid=id,sname=name;final boolean isOpen=open;new Handler(Looper.getMainLooper()).post(()->{orders=arr;storeId=sid;storeName=sname;storeOpen=isOpen;if(root==null)showBubble();if(stateText!=null)stateText.setText(isOpen?"STATUS TOKO: BUKA":"STATUS TOKO: TUTUP");if(toggleButton!=null)toggleButton.setText(isOpen?"TUTUP TOKO":"BUKA TOKO");updateCounts();});}catch(Exception e){Log.w(TAG,"Cannot refresh seller orders",e);new Handler(Looper.getMainLooper()).post(this::stopSelf);}}).start();}
+  final String sid=id,sname=name;final boolean isOpen=open;new Handler(Looper.getMainLooper()).post(()->{orders=arr;storeId=sid;storeName=sname;storeOpen=isOpen;if(root==null)showBubble();if(stateText!=null)stateText.setText(isOpen?"STATUS TOKO: BUKA":"STATUS TOKO: TUTUP");updateCounts();});}catch(Exception e){Log.w(TAG,"Cannot refresh seller orders",e);new Handler(Looper.getMainLooper()).post(this::stopSelf);}}).start();}
  private void updateCounts(){int[] c=new int[4];for(int i=0;i<orders.length();i++){JSONObject o=orders.optJSONObject(i);if(o==null)continue;String f=o.optString("fulfillment_status",""),s=o.optString("order_status","");if("pending".equals(f))c[0]++;else if("accepted".equals(f)||"preparing".equals(f)||"ready".equals(f))c[1]++;else if("completed".equals(f)||"completed".equals(s))c[2]++;else if("rejected".equals(f)||"cancelled".equals(f)||"cancelled".equals(s))c[3]++;}
   String[] titles={"PESANAN MASUK","PESANAN DIPROSES","PESANAN SELESAI","RIWAYAT PESANAN"};for(int i=0;i<menu.getChildCount();i++){View v=menu.getChildAt(i);if(v instanceof LinearLayout&&v.getTag() instanceof TextView){TextView t=(TextView)v.getTag();String old=t.getText().toString();for(int k=0;k<4;k++)if(old.startsWith(titles[k]))t.setText(titles[k]+"     "+c[k]);}}
- }
- private void setStoreOpen(boolean open){if(storeId.isEmpty()){Toast.makeText(this,"Data toko belum termuat. Buka aplikasi utama lalu coba lagi.",Toast.LENGTH_LONG).show();refreshOrders();return;}
-  toggleButton.setEnabled(false);new Thread(()->{try{JSONObject body=new JSONObject();body.put("p_store_id",storeId);body.put("p_is_open",open);request("POST","/rest/v1/rpc/seller_set_store_open",body.toString(),getToken());new Handler(Looper.getMainLooper()).post(()->{storeOpen=open;stateText.setText(open?"STATUS TOKO: BUKA":"STATUS TOKO: TUTUP");toggleButton.setText(open?"TUTUP TOKO":"BUKA TOKO");toggleButton.setEnabled(true);Toast.makeText(this,open?"Toko berhasil dibuka":"Toko berhasil ditutup",Toast.LENGTH_SHORT).show();updateCounts();});}
-  catch(Exception e){new Handler(Looper.getMainLooper()).post(()->{toggleButton.setEnabled(true);Toast.makeText(this,"Status toko gagal diubah: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
  }
  private String getToken(){return getSharedPreferences("jajaninfood_auth",MODE_PRIVATE).getString("access_token","");}
  private String request(String method,String path,String body,String token)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(SUPABASE+path).openConnection();try{c.setRequestMethod(method);c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestProperty("apikey",API_KEY);c.setRequestProperty("Authorization","Bearer "+token);c.setRequestProperty("Content-Type","application/json");if(body!=null){c.setDoOutput(true);try(OutputStream o=c.getOutputStream()){o.write(body.getBytes(StandardCharsets.UTF_8));}}int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[2048];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);String result=new String(out.toByteArray(),StandardCharsets.UTF_8);if(code<200||code>=300)throw new Exception(result);return result;}finally{c.disconnect();}}
