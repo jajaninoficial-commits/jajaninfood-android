@@ -211,11 +211,19 @@ public class FloatingMenuService extends Service {
   final String sid=id,sname=name;final boolean isOpen=open;final JSONArray latestOrders=arr;
   new Handler(Looper.getMainLooper()).post(()->{
    orders=latestOrders;storeId=sid;storeName=sname;storeOpen=isOpen;
+   if(pendingStoreOpenRequest!=null){
+    boolean desired=pendingStoreOpenRequest;pendingStoreOpenRequest=null;
+    if(desired!=storeOpen){setStoreOpen(desired);return;}
+   }
+   if(!isOpen){
+    removeBubble();
+    stopSelf();
+    return;
+   }
    if(root==null)showCollapsedBubble();
-   if(stateText!=null)stateText.setText(isOpen?"●  TOKO BUKA":"●  TOKO TUTUP");
-   if(toggleButton!=null)toggleButton.setText(isOpen?"TUTUP TOKO":"BUKA TOKO");
+   if(stateText!=null)stateText.setText("●  TOKO BUKA");
+   if(toggleButton!=null)toggleButton.setText("TUTUP TOKO");
    if(menu!=null)updateCounts();
-   if(pendingStoreOpenRequest!=null){boolean desired=pendingStoreOpenRequest;pendingStoreOpenRequest=null;if(desired!=storeOpen)setStoreOpen(desired);}
   });
  }catch(Exception e){Log.e(TAG,"Cannot verify merchant session/store for floating logo",e);new Handler(Looper.getMainLooper()).post(this::stopSelf);}}).start();}
  private void updateCounts(){
@@ -239,8 +247,12 @@ public class FloatingMenuService extends Service {
     if(stateText!=null)stateText.setText(confirmed?"●  TOKO BUKA":"●  TOKO TUTUP");
     if(toggleButton!=null){toggleButton.setText(confirmed?"TUTUP TOKO":"BUKA TOKO");toggleButton.setEnabled(true);}
     Toast.makeText(this,confirmed?"Toko berhasil dibuka":"Toko berhasil ditutup",Toast.LENGTH_SHORT).show();
-    if(!confirmed && panelExpanded && root!=null)closePanel();
-    else if(root==null)showCollapsedBubble();
+    if(!confirmed){
+     removeBubble();
+     stopSelf();
+     return;
+    }
+    if(root==null)showCollapsedBubble();
     refreshOrders();
    });
   }catch(Exception e){Log.e(TAG,"Failed to update store open status",e);new Handler(Looper.getMainLooper()).post(()->{
