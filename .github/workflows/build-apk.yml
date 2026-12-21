@@ -40,13 +40,17 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          test -n "$KEYSTORE_BASE64"
-          test -n "$KEYSTORE_PASSWORD"
-          test -n "$KEY_PASSWORD"
-          # Remove accidental spaces, line breaks, or copied terminal text around the Base64 value.
+          test -n "$KEYSTORE_BASE64" || { echo "ERROR: KEYSTORE_BASE64 kosong"; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "ERROR: KEYSTORE_PASSWORD kosong"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "ERROR: KEY_PASSWORD kosong"; exit 1; }
           printf '%s' "$KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 --decode > "$RUNNER_TEMP/jajaninfood-release.jks"
-          # Validate that the decoded file is a readable keystore before Gradle starts.
-          keytool -list -keystore "$RUNNER_TEMP/jajaninfood-release.jks" -storepass "$KEYSTORE_PASSWORD" -alias jajaninfood >/dev/null
+          echo "Keystore berhasil didekode; ukuran file: $(wc -c < "$RUNNER_TEMP/jajaninfood-release.jks") byte."
+          if ! keytool -list -keystore "$RUNNER_TEMP/jajaninfood-release.jks" -storepass "$KEYSTORE_PASSWORD" -alias jajaninfood > "$RUNNER_TEMP/keytool-check.log" 2>&1; then
+            echo "ERROR: Keystore tidak lolos pemeriksaan. Pesan keytool:"
+            cat "$RUNNER_TEMP/keytool-check.log"
+            exit 1
+          fi
+          echo "Keystore dan alias jajaninfood valid."
           {
             echo "KEYSTORE_FILE=$RUNNER_TEMP/jajaninfood-release.jks"
             echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
