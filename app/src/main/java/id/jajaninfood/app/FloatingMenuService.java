@@ -50,7 +50,11 @@ public class FloatingMenuService extends Service {
   String savedToken=getSharedPreferences("jajaninfood_auth",MODE_PRIVATE).getString("access_token","");
   android.content.SharedPreferences storePrefs=getSharedPreferences(PREFS,MODE_PRIVATE);
   boolean cachedStoreClosed=storePrefs.contains("store_open")&&!storePrefs.getBoolean("store_open",false);
-  if(overlayAllowed && !savedToken.isEmpty() && !cachedStoreClosed) showCollapsedBubble();
+  boolean explicitOpenRequest=storeCommand && Boolean.TRUE.equals(pendingStoreOpenRequest);
+   // A cached CLOSED state must not suppress the overlay when the merchant explicitly taps BUKA TOKO.
+   // Show the bubble while the server confirms the requested state; refreshOrders will remove it again
+   // if the server rejects the request or confirms that the store remains closed.
+   if(overlayAllowed && !savedToken.isEmpty() && (!cachedStoreClosed || explicitOpenRequest)) showCollapsedBubble();
   refreshOrders();
   refreshHandler.removeCallbacks(refreshTask);
   if(overlayAllowed)refreshHandler.postDelayed(refreshTask,5000);
