@@ -110,11 +110,12 @@ public class MainActivity extends Activity {
                             + "var id='jajanin-disable-floating-logo';"
                             + "if(!document.getElementById(id)){"
                             + "var s=document.createElement('style');s.id=id;"
-                            + "s.textContent='#jajanin-floating-store-panel,#jajanin-floating-merchant-menu{display:none!important;visibility:hidden!important;pointer-events:none!important}#jajanin-j-splash-overlay{display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important}';"
+                            + "s.textContent='#jajanin-floating-store-panel,#jajanin-floating-merchant-menu{display:none!important;visibility:hidden!important;pointer-events:none!important}#jajanin-j-splash-overlay{display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important}#buyer-profile-editor .buyer-profile-accordion-trigger{pointer-events:auto!important;touch-action:manipulation!important;position:relative!important;z-index:2!important}';"
                             + "(document.head||document.documentElement).appendChild(s);"
                             + "}"
                              + "})()";
                     view.evaluateJavascript(hideLegacyFloatingLogo, null);
+                    view.evaluateJavascript("(function(){function removeSplash(){var x=document.getElementById('jajanin-j-splash-overlay');if(x){x.style.setProperty('display','none','important');x.style.setProperty('pointer-events','none','important');x.remove();}}removeSplash();new MutationObserver(removeSplash).observe(document.documentElement,{childList:true,subtree:true});document.addEventListener('click',function(e){var b=e.target.closest('.buyer-profile-accordion-trigger');if(!b)return;var id=b.getAttribute('aria-controls');var p=id&&document.getElementById(id);if(!p)return;e.preventDefault();e.stopPropagation();var open=p.hidden;p.hidden=!open;b.setAttribute('aria-expanded',String(open));var c=b.closest('.buyer-profile-section-card');if(c)c.classList.toggle('is-open',open);},true);})()", null);
                     injectNativeStoreControls(view);
                     registerPushTokenFromWebSession();
                     startSupabaseSessionMonitor();
