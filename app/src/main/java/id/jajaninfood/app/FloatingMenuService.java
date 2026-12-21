@@ -199,7 +199,14 @@ public class FloatingMenuService extends Service {
  }
  private void refreshOrders(){new Thread(()->{try{
   String token=getSharedPreferences("jajaninfood_auth",MODE_PRIVATE).getString("access_token","");
-  if(token.isEmpty()){Log.w(TAG,"No saved merchant session token");new Handler(Looper.getMainLooper()).post(this::stopSelf);return;}
+  if(token.isEmpty()){
+   Log.w(TAG,"No saved merchant session token");
+   new Handler(Looper.getMainLooper()).post(()->{
+    Toast.makeText(this,"Sesi toko tidak ditemukan. Buka ulang JAJANINfood dan login kembali.",Toast.LENGTH_LONG).show();
+    stopSelf();
+   });
+   return;
+  }
   // Reuse the verified store ID after the first successful load. This removes
   // one network round-trip on every later panel start/refresh.
   android.content.SharedPreferences cached=getSharedPreferences(PREFS,MODE_PRIVATE);
@@ -214,7 +221,14 @@ public class FloatingMenuService extends Service {
    storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&owner_id=eq."+owner+"&limit=1",null,token);
   }
   JSONArray stores=new JSONArray(storesRaw);
-  if(stores.length()==0){Log.w(TAG,"No seller store found for authenticated owner");new Handler(Looper.getMainLooper()).post(this::stopSelf);return;}
+  if(stores.length()==0){
+   Log.w(TAG,"No seller store found for authenticated owner");
+   new Handler(Looper.getMainLooper()).post(()->{
+    Toast.makeText(this,"Akun login ini belum memiliki data toko mitra yang terhubung.",Toast.LENGTH_LONG).show();
+    stopSelf();
+   });
+   return;
+  }
   JSONObject st=stores.getJSONObject(0);
   String id=st.optString("id","");
   String name=st.optString("store_name","Toko Mitra");
@@ -246,7 +260,13 @@ public class FloatingMenuService extends Service {
    if(toggleButton!=null)toggleButton.setText(isOpen?"TUTUP TOKO":"BUKA TOKO");
    if(menu!=null)updateCounts();
   });
- }catch(Exception e){Log.e(TAG,"Cannot verify merchant session/store for floating logo",e);new Handler(Looper.getMainLooper()).post(this::stopSelf);}}).start();}
+ }catch(Exception e){
+  Log.e(TAG,"Cannot verify merchant session/store for floating logo",e);
+  new Handler(Looper.getMainLooper()).post(()->{
+   Toast.makeText(this,"Panel toko gagal memuat data. Periksa koneksi dan sesi login, lalu coba lagi.",Toast.LENGTH_LONG).show();
+   stopSelf();
+  });
+ }}).start();}
  private void updateCounts(){
   int[] counts=new int[4];
   for(int i=0;i<orders.length();i++){
