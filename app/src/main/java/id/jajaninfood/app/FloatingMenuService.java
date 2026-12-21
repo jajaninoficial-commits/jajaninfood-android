@@ -22,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 public class FloatingMenuService extends Service {
  private static final String TAG="JAJANINfoodMenu", CHANNEL_ID="jajaninfood_floating_menu";
  public static final String ACTION_SET_STORE_OPEN="id.jajaninfood.app.SET_STORE_OPEN";
- private Boolean pendingStoreOpenRequest=null;
+ private volatile Boolean pendingStoreOpenRequest=null;
  private static final String SUPABASE="https://shnwuyyrfqgmlsrccoqx.supabase.co";
  private static final String API_KEY=MainActivity.SUPABASE_ANON_KEY;
  private static final int NOTIFICATION_ID=7302;
@@ -200,6 +200,7 @@ public class FloatingMenuService extends Service {
   String name=st.optString("store_name","Toko Mitra");
   boolean open=st.optBoolean("is_open",false);
   if(id.isEmpty()){throw new Exception("Seller store ID is empty");}
+  if(!open && pendingStoreOpenRequest==null){Log.i(TAG,"Verified store is closed; floating logo stays hidden");new Handler(Looper.getMainLooper()).post(this::stopSelf);return;}
   JSONArray arr=new JSONArray();
   try{
    String raw=request("POST","/rest/v1/rpc/seller_my_order_calls_v2","{}",token);
@@ -210,11 +211,11 @@ public class FloatingMenuService extends Service {
   final String sid=id,sname=name;final boolean isOpen=open;final JSONArray latestOrders=arr;
   new Handler(Looper.getMainLooper()).post(()->{
    orders=latestOrders;storeId=sid;storeName=sname;storeOpen=isOpen;
-   if(root==null)showCollapsedBubble();
+   if(isOpen && root==null)showCollapsedBubble();
    if(stateText!=null)stateText.setText(isOpen?"●  TOKO BUKA":"●  TOKO TUTUP");
    if(toggleButton!=null)toggleButton.setText(isOpen?"TUTUP TOKO":"BUKA TOKO");
    if(menu!=null)updateCounts();
-   if(pendingStoreOpenRequest!=null){boolean desired=pendingStoreOpenRequest;pendingStoreOpenRequest=null;if(desired!=storeOpen)setStoreOpen(desired);}
+   if(pendingStoreOpenRequest!=null){boolean desired=pendingStoreOpenRequest;pendingStoreOpenRequest=null;if(desired!=storeOpen)setStoreOpen(desired);else if(!storeOpen)stopSelf();}
   });
  }catch(Exception e){Log.e(TAG,"Cannot verify merchant session/store for floating logo",e);new Handler(Looper.getMainLooper()).post(this::stopSelf);}}).start();}
  private void updateCounts(){
