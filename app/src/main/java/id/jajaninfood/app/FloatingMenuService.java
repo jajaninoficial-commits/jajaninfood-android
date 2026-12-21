@@ -228,14 +228,19 @@ public class FloatingMenuService extends Service {
    if(storeUpdateInFlight)return;
    orders=latestOrders;storeId=sid;storeName=sname;storeOpen=isOpen;
    getSharedPreferences(PREFS,MODE_PRIVATE).edit().putBoolean("store_open",isOpen).putString("store_id",sid).putString("store_name",sname).apply();
+   // Process an explicit open request before stopping the service for a closed store.
+   if(pendingStoreOpenRequest!=null){
+    boolean desired=pendingStoreOpenRequest;
+    pendingStoreOpenRequest=null;
+    if(desired!=isOpen){setStoreOpen(desired);return;}
+   }
    if(!isOpen){
     refreshHandler.removeCallbacks(refreshTask);removeBubble();stopSelf();return;
    }
    if(root==null&& (Build.VERSION.SDK_INT<23||Settings.canDrawOverlays(FloatingMenuService.this)))showCollapsedBubble();
-   if(stateText!=null)stateText.setText("●  TOKO BUKA");
+   if(stateText!=null)stateText.setText(isOpen?"●  TOKO BUKA":"●  TOKO TUTUP");
    if(toggleButton!=null)toggleButton.setText(isOpen?"TUTUP TOKO":"BUKA TOKO");
    if(menu!=null)updateCounts();
-   if(pendingStoreOpenRequest!=null){boolean desired=pendingStoreOpenRequest;pendingStoreOpenRequest=null;if(desired!=storeOpen)setStoreOpen(desired);else if(Build.VERSION.SDK_INT>=23&&!Settings.canDrawOverlays(FloatingMenuService.this))stopSelf();}
   });
  }catch(Exception e){Log.e(TAG,"Cannot verify merchant session/store for floating logo",e);new Handler(Looper.getMainLooper()).post(this::stopSelf);}}).start();}
  private void updateCounts(){
