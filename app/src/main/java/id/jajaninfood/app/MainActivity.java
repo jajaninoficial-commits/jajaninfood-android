@@ -359,6 +359,12 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void onSupabaseLogout() {
+            String previousSession = getSharedPreferences("jajaninfood_auth", MODE_PRIVATE)
+                    .getString("access_token", "");
+            if (!previousSession.isEmpty()) {
+                FirebaseMessaging.getInstance().getToken().addOnSuccessListener(fcmToken ->
+                        new Thread(() -> unregisterPushToken(fcmToken, previousSession)).start());
+            }
             getSharedPreferences("jajaninfood_auth", MODE_PRIVATE).edit()
                     .remove("access_token").apply();
             runOnUiThread(MainActivity.this::stopFloatingMenu);
@@ -482,6 +488,34 @@ public class MainActivity extends Activity {
                 }
             }));
         });
+    }
+
+    private void unregisterPushToken(String fcmToken, String accessToken) {
+        HttpURLConnection connection = null;
+        try {
+            URL url = new URL(SUPABASE_URL + "/rest/v1/rpc/unregister_device_push_token");
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(12000);
+            connection.setReadTimeout(12000);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json");
+            connection.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+            connection.setRequestProperty("Authorization", "Bearer " + accessToken);
+            JSONObject payload = new JSONObject();
+            payload.put("p_token", fcmToken);
+            try (OutputStream output = connection.getOutputStream()) {
+                output.write(payload.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) {
+                android.util.Log.w("JAJANINfoodPush", "Token unregistration returned HTTP " + status);
+            }
+        } catch (Exception e) {
+            android.util.Log.w("JAJANINfoodPush", "Could not unregister device token after logout", e);
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
     }
 
     private void sendPushTokenRegistration(String fcmToken, String accessToken) {
