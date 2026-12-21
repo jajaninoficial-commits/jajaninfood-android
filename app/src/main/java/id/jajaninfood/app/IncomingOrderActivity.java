@@ -167,7 +167,7 @@ public class IncomingOrderActivity extends Activity {
         scroll.setFillViewport(true);
         scroll.addView(root);
         setContentView(scroll);
-        startAlert();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) startAlert();
         if (driverCall) loadDriverDetails(); else loadSellerDetails();
     }
 
@@ -551,6 +551,21 @@ public class IncomingOrderActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
     }
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent == null) return;
+        String incomingId = intent.getStringExtra("order_id");
+        if (incomingId == null || incomingId.trim().isEmpty()) return;
+        if (!incomingId.equals(orderId)) {
+            stopAlert();
+            setIntent(intent);
+            recreate();
+        } else {
+            setIntent(intent);
+        }
+    }
 
     @Override protected void onDestroy() { stopAlert(); super.onDestroy(); }
     @Override public void onBackPressed() { closeCall(); }
