@@ -32,10 +32,13 @@ public class FloatingMenuService extends Service {
  private LinearLayout menu, detail; private TextView stateText, countsText; private Button toggleButton;
  private String storeId="",storeName="Toko Mitra"; private boolean storeOpen=false;
  private JSONArray orders=new JSONArray();
+ private final TextView[] categoryCountBadges=new TextView[4];
  private static final String PREFS="jajaninfood_floating_menu",KEY_X="bubble_x",KEY_Y="bubble_y";
  @Override public void onCreate(){super.onCreate();createChannel();}
  @Override public int onStartCommand(Intent intent,int flags,int startId){
-  if(Build.VERSION.SDK_INT>=23&&!Settings.canDrawOverlays(this)){stopSelf(startId);return START_NOT_STICKY;}
+  boolean overlayAllowed=Build.VERSION.SDK_INT<23||Settings.canDrawOverlays(this);
+  boolean storeCommand=intent!=null&&ACTION_SET_STORE_OPEN.equals(intent.getAction());
+  if(!overlayAllowed&&!storeCommand){stopSelf(startId);return START_NOT_STICKY;}
   Intent launch=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
   PendingIntent pi=PendingIntent.getActivity(this,7302,launch,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL_ID):new Notification.Builder(this);
@@ -44,7 +47,7 @@ public class FloatingMenuService extends Service {
   if(intent!=null && ACTION_SET_STORE_OPEN.equals(intent.getAction())) pendingStoreOpenRequest=intent.getBooleanExtra("is_open",false);
   refreshOrders();
   refreshHandler.removeCallbacks(refreshTask);
-  refreshHandler.postDelayed(refreshTask,5000);
+  if(overlayAllowed)refreshHandler.postDelayed(refreshTask,5000);
   return START_STICKY;
  }
  private void createChannel(){if(Build.VERSION.SDK_INT>=26){NotificationManager n=getSystemService(NotificationManager.class);if(n!=null)n.createNotificationChannel(new NotificationChannel(CHANNEL_ID,"Menu mengambang JAJANINfood",NotificationManager.IMPORTANCE_LOW));}}
@@ -60,7 +63,7 @@ public class FloatingMenuService extends Service {
  private void addOrbitEffect(FrameLayout parent,int diameter){
   FrameLayout orbit=new FrameLayout(this);
   FrameLayout.LayoutParams op=new FrameLayout.LayoutParams(dp(diameter),dp(diameter),Gravity.CENTER);
-  View ring=new View(this);GradientDrawable ringBg=new GradientDrawable();ringBg.setShape(GradientDrawable.OVAL);ringBg.setColor(Color.TRANSPARENT);ringBg.setStroke(dp(2),Color.rgb(255,205,45));ring.setBackground(ringBg);
+  View ring=new View(this);GradientDrawable ringBg=new GradientDrawable();ringBg.setShape(GradientDrawable.OVAL);ringBg.setColor(Color.TRANSPARENT);ringBg.setStroke(dp(1),Color.rgb(255,205,45));ring.setBackground(ringBg);
   orbit.addView(ring,new FrameLayout.LayoutParams(-1,-1));
   View dot=new View(this);GradientDrawable dotBg=new GradientDrawable();dotBg.setShape(GradientDrawable.OVAL);dotBg.setColor(Color.rgb(0,177,170));dot.setBackground(dotBg);
   FrameLayout.LayoutParams dotP=new FrameLayout.LayoutParams(dp(5),dp(5),Gravity.TOP|Gravity.CENTER_HORIZONTAL);dotP.topMargin=dp(1);orbit.addView(dot,dotP);
@@ -106,9 +109,8 @@ public class FloatingMenuService extends Service {
    GradientDrawable tileBg=new GradientDrawable();tileBg.setColor(Color.rgb(247,251,252));tileBg.setCornerRadius(dp(15));tileBg.setStroke(dp(1),Color.rgb(224,239,239));tile.setBackground(tileBg);tile.setElevation(dp(3));
    TextView icon=text(icons[i],25,i==2?Color.rgb(0,170,100):Color.rgb(0,151,160),true);icon.setGravity(Gravity.CENTER);tile.addView(icon,new LinearLayout.LayoutParams(-1,dp(34)));
    TextView label=text(labels[i],10,Color.rgb(35,58,65),true);label.setGravity(Gravity.CENTER);tile.addView(label);
-   if(i==0){TextView badge=text("0",9,Color.WHITE,true);badge.setGravity(Gravity.CENTER);GradientDrawable bd=new GradientDrawable();bd.setShape(GradientDrawable.OVAL);bd.setColor(Color.rgb(235,65,65));badge.setBackground(bd);FrameLayout tileFrame=new FrameLayout(this);tileFrame.addView(tile,new FrameLayout.LayoutParams(-1,-1));FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(dp(19),dp(19),Gravity.TOP|Gravity.RIGHT);tileFrame.addView(badge,bp);tileFrame.setTag(badge);grid.addView(tileFrame,new ViewGroup.LayoutParams(dp(72),dp(76)));}else{grid.addView(tile,new ViewGroup.LayoutParams(dp(72),dp(76)));}
+   if(i<4){TextView badge=text("0",9,Color.WHITE,true);badge.setGravity(Gravity.CENTER);GradientDrawable bd=new GradientDrawable();bd.setShape(GradientDrawable.OVAL);bd.setColor(Color.rgb(235,65,65));badge.setBackground(bd);FrameLayout tileFrame=new FrameLayout(this);tileFrame.addView(tile,new FrameLayout.LayoutParams(-1,-1));FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(dp(19),dp(19),Gravity.TOP|Gravity.RIGHT);tileFrame.addView(badge,bp);categoryCountBadges[i]=badge;grid.addView(tileFrame,new ViewGroup.LayoutParams(dp(72),dp(76)));}else{grid.addView(tile,new ViewGroup.LayoutParams(dp(72),dp(76)));}
    tile.setOnClickListener(v->{if(index<=3)showCategory(index,labels[index]);else if(index==4||index==5){Intent i2=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);startActivity(i2);}});
-   if(i==0)tile.setTag("incoming");
   }
   LinearLayout.LayoutParams gridP=new LinearLayout.LayoutParams(-1,-2);gridP.topMargin=dp(8);menu.addView(grid,gridP);
   detail=new LinearLayout(this);detail.setOrientation(LinearLayout.VERTICAL);detail.setPadding(dp(8),dp(7),dp(8),dp(7));detail.setBackground(bg(Color.rgb(248,252,252),Color.rgb(222,239,238)));detail.setVisibility(View.GONE);
@@ -118,7 +120,7 @@ public class FloatingMenuService extends Service {
   logoWrap=new FrameLayout(this);
   GradientDrawable logoBack=new GradientDrawable();logoBack.setShape(GradientDrawable.OVAL);logoBack.setColor(Color.rgb(0,151,145));logoBack.setStroke(dp(0),Color.TRANSPARENT);logoWrap.setBackground(logoBack);logoWrap.setElevation(dp(18));
   ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(26),dp(26),Gravity.CENTER);logoWrap.addView(logo,lp);logo.setContentDescription("Logo resmi JAJANINfood");addOrbitEffect(logoWrap,44);
+  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(26),dp(26),Gravity.CENTER);logoWrap.addView(logo,lp);logo.setContentDescription("Logo resmi JAJANINfood");addOrbitEffect(logoWrap,36);
   int panelW=dp(252),logoSize=dp(48),overlap=dp(13);
   FrameLayout.LayoutParams menuP;
   FrameLayout.LayoutParams logoP;
@@ -159,7 +161,7 @@ public class FloatingMenuService extends Service {
   ax=Math.max(dp(24),Math.min(ax,sw-dp(24)));ay=Math.max(dp(24),Math.min(ay,sh-dp(24)));
   FrameLayout bubble=new FrameLayout(this);bubble.setBackgroundColor(Color.TRANSPARENT);bubble.setElevation(dp(8));
   View core=new View(this);GradientDrawable coreBg=new GradientDrawable();coreBg.setShape(GradientDrawable.OVAL);coreBg.setColor(Color.rgb(0,151,145));core.setBackground(coreBg);bubble.addView(core,new FrameLayout.LayoutParams(dp(34),dp(34),Gravity.CENTER));
-  ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);bubble.addView(logo,new FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER));logo.setContentDescription("Logo resmi JAJANINfood");addOrbitEffect(bubble,44);
+  ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);bubble.addView(logo,new FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER));logo.setContentDescription("Logo resmi JAJANINfood");addOrbitEffect(bubble,36);
   root=bubble;int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
   params=new WindowManager.LayoutParams(dp(48),dp(48),type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
   params.gravity=Gravity.TOP|Gravity.LEFT;params.x=ax-dp(24);params.y=ay-dp(24);
@@ -179,8 +181,9 @@ public class FloatingMenuService extends Service {
  }
  private void showCategory(int category,String title){detail.removeAllViews();detail.setVisibility(View.VISIBLE);detail.addView(text(title,14,Color.rgb(0,105,98),true));int shown=0;
   for(int i=0;i<orders.length();i++){JSONObject o=orders.optJSONObject(i);if(o==null)continue;String f=o.optString("fulfillment_status",""),s=o.optString("order_status","");
-   boolean match=category==0&&"pending".equals(f)||category==1&&("accepted".equals(f)||"preparing".equals(f)||"ready".equals(f))||category==2&&("completed".equals(f)||"completed".equals(s))||category==3&&("rejected".equals(f)||"cancelled".equals(f)||"cancelled".equals(s));
-   if(match){shown++;TextView item=text(o.optString("order_code","Pesanan")+" • "+o.optString("customer_name","Pembeli")+"\n"+f+" • Rp"+o.optString("store_subtotal","0"),11,Color.DKGRAY,false);item.setPadding(dp(5),dp(8),dp(5),dp(8));detail.addView(item);}}
+   boolean match=category==0&&"pending".equals(f)||category==1&&("accepted".equals(f)||"preparing".equals(f)||"ready".equals(f))||category==2&&("completed".equals(f)||"completed".equals(s))||category==3&&("rejected".equals(f)||"cancelled".equals(f)||"rejected".equals(s)||"cancelled".equals(s));
+   if(match){shown++;final String orderId=o.optString("order_id","");
+   TextView item=text(o.optString("order_code","Pesanan")+" • "+o.optString("customer_name","Pembeli")+"\n"+f+" • Rp"+o.optString("store_subtotal","0"),11,Color.DKGRAY,false);item.setPadding(dp(5),dp(8),dp(5),dp(8));item.setBackground(bg(Color.WHITE,Color.rgb(225,238,237)));item.setOnClickListener(v->{if(orderId.isEmpty()){Toast.makeText(this,"ID pesanan tidak tersedia.",Toast.LENGTH_SHORT).show();return;}Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);open.putExtra("order_id",orderId);startActivity(open);});detail.addView(item);}}
   if(shown==0)detail.addView(text("Belum ada pesanan pada kategori ini.",11,Color.GRAY,false));
   Button back=button("KEMBALI",Color.rgb(0,137,128),Color.WHITE);detail.addView(back);back.setOnClickListener(v->detail.setVisibility(View.GONE));
  }
@@ -210,16 +213,26 @@ public class FloatingMenuService extends Service {
   final String sid=id,sname=name;final boolean isOpen=open;final JSONArray latestOrders=arr;
   new Handler(Looper.getMainLooper()).post(()->{
    orders=latestOrders;storeId=sid;storeName=sname;storeOpen=isOpen;
-   if(root==null)showCollapsedBubble();
+   getSharedPreferences(PREFS,MODE_PRIVATE).edit().putBoolean("store_open",isOpen).apply();
+   if(root==null&& (Build.VERSION.SDK_INT<23||Settings.canDrawOverlays(FloatingMenuService.this)))showCollapsedBubble();
    if(stateText!=null)stateText.setText(isOpen?"●  TOKO BUKA":"●  TOKO TUTUP");
    if(toggleButton!=null)toggleButton.setText(isOpen?"TUTUP TOKO":"BUKA TOKO");
    if(menu!=null)updateCounts();
-   if(pendingStoreOpenRequest!=null){boolean desired=pendingStoreOpenRequest;pendingStoreOpenRequest=null;if(desired!=storeOpen)setStoreOpen(desired);}
+   if(pendingStoreOpenRequest!=null){boolean desired=pendingStoreOpenRequest;pendingStoreOpenRequest=null;if(desired!=storeOpen)setStoreOpen(desired);else if(Build.VERSION.SDK_INT>=23&&!Settings.canDrawOverlays(FloatingMenuService.this))stopSelf();}
   });
  }catch(Exception e){Log.e(TAG,"Cannot verify merchant session/store for floating logo",e);new Handler(Looper.getMainLooper()).post(this::stopSelf);}}).start();}
  private void updateCounts(){
-  int count=0;for(int i=0;i<orders.length();i++){JSONObject o=orders.optJSONObject(i);if(o!=null&&"pending".equals(o.optString("fulfillment_status","")))count++;}
-  if(panelRoot!=null){for(int i=0;i<panelRoot.getChildCount();i++){View v=panelRoot.getChildAt(i);if(v instanceof LinearLayout){View g=((LinearLayout)v).getChildAt(2);if(g instanceof GridLayout&&((GridLayout)g).getChildCount()>0){View first=((GridLayout)g).getChildAt(0);if(first instanceof FrameLayout){View badge=((FrameLayout)first).getChildAt(1);if(badge instanceof TextView)((TextView)badge).setText(String.valueOf(count));}}}}}
+  int[] counts=new int[4];
+  for(int i=0;i<orders.length();i++){
+   JSONObject o=orders.optJSONObject(i);if(o==null)continue;
+   String f=o.optString("fulfillment_status","").toLowerCase();
+   String status=o.optString("order_status","").toLowerCase();
+   if("pending".equals(f))counts[0]++;
+   else if("accepted".equals(f)||"preparing".equals(f)||"ready".equals(f))counts[1]++;
+   else if("completed".equals(f)||"completed".equals(status))counts[2]++;
+   else if("rejected".equals(f)||"cancelled".equals(f)||"cancelled".equals(status))counts[3]++;
+  }
+  for(int i=0;i<categoryCountBadges.length;i++)if(categoryCountBadges[i]!=null)categoryCountBadges[i].setText(String.valueOf(counts[i]));
   if(stateText!=null)stateText.setText(storeOpen?"●  TOKO BUKA":"●  TOKO TUTUP");
  }
  private void setStoreOpen(boolean open){
@@ -235,16 +248,18 @@ public class FloatingMenuService extends Service {
    if(confirmed!=open)throw new Exception("Server belum mengonfirmasi perubahan status toko.");
    new Handler(Looper.getMainLooper()).post(()->{
     storeUpdateInFlight=false;storeOpen=confirmed;
+    getSharedPreferences(PREFS,MODE_PRIVATE).edit().putBoolean("store_open",confirmed).apply();
     if(stateText!=null)stateText.setText(confirmed?"●  TOKO BUKA":"●  TOKO TUTUP");
     if(toggleButton!=null){toggleButton.setText(confirmed?"TUTUP TOKO":"BUKA TOKO");toggleButton.setEnabled(true);}
     Toast.makeText(this,confirmed?"Toko berhasil dibuka":"Toko berhasil ditutup",Toast.LENGTH_SHORT).show();
-    if(root==null)showCollapsedBubble();
-    refreshOrders();
+    boolean overlay=Build.VERSION.SDK_INT<23||Settings.canDrawOverlays(FloatingMenuService.this);
+    if(overlay){if(root==null)showCollapsedBubble();refreshOrders();}else stopSelf();
    });
   }catch(Exception e){Log.e(TAG,"Failed to update store open status",e);new Handler(Looper.getMainLooper()).post(()->{
     storeUpdateInFlight=false;
     if(toggleButton!=null){toggleButton.setEnabled(true);toggleButton.setText(storeOpen?"TUTUP TOKO":"BUKA TOKO");}
     Toast.makeText(this,"Status toko gagal diubah: "+e.getMessage(),Toast.LENGTH_LONG).show();
+    if(Build.VERSION.SDK_INT>=23&&!Settings.canDrawOverlays(FloatingMenuService.this))stopSelf();
    });}}).start();
  }
  private String getToken(){return getSharedPreferences("jajaninfood_auth",MODE_PRIVATE).getString("access_token","");}
