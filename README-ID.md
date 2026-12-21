@@ -24,3 +24,10 @@ Workflow GitHub Actions: **Build JAJANINfood APK**.
 APK debug belum untuk distribusi Play Store. Rilis publik memerlukan signing key release yang disimpan sebagai GitHub Secrets, pengujian perangkat, ikon final, kebijakan privasi, dan konfigurasi listing Play Store.
 
 Jangan pernah memasukkan password, Supabase service-role key, atau rahasia server ke repository.
+
+
+## Aturan operasional mitra (pembaruan 21 Desember 2026)
+- Kontrol BUKA/TUTUP TOKO hanya tersedia di APK mitra melalui panel Android; website ditujukan untuk pengguna/pembeli dan tidak menampilkan kontrol status toko.
+- Panel mengambang Android tetap menyediakan kontrol status toko dan membaca/menulis status melalui RPC Supabase `seller_set_store_open`.
+- Saat APK memuat website resmi, proses Logout mitra memeriksa seluruh toko milik akun. Jika masih ada toko berstatus ON atau status tidak dapat diverifikasi, Logout dibatalkan. Website di browser tidak menerapkan pembatasan native tersebut.
+- Penutupan toko tetap ditolak oleh Supabase selama masih ada pesanan aktif.
