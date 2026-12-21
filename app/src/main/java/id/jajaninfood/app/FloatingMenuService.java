@@ -91,11 +91,11 @@ public class FloatingMenuService extends Service {
   header.addView(miniLogo,new LinearLayout.LayoutParams(dp(34),dp(34)));
   LinearLayout titleCol=new LinearLayout(this);titleCol.setOrientation(LinearLayout.VERTICAL);titleCol.setPadding(dp(8),0,0,0);
   titleCol.addView(text("JAJANINfood",15,Color.WHITE,true));
-  stateText=text("●  TOKO BUKA",11,Color.rgb(235,255,248),true);titleCol.addView(stateText);
+  stateText=text(storeOpen?"●  TOKO BUKA":"●  TOKO TUTUP",11,Color.rgb(235,255,248),true);titleCol.addView(stateText);
   header.addView(titleCol,new LinearLayout.LayoutParams(0,-2,1));
   TextView close=text("×",27,Color.WHITE,true);close.setGravity(Gravity.CENTER);header.addView(close,new LinearLayout.LayoutParams(dp(34),dp(38)));
   menu.addView(header,new LinearLayout.LayoutParams(-1,dp(54)));
-  toggleButton=button("TUTUP TOKO",Color.rgb(255,205,45),Color.rgb(35,55,50));
+  toggleButton=button(storeOpen?"TUTUP TOKO":"BUKA TOKO",storeOpen?Color.rgb(255,205,45):Color.rgb(0,151,145),Color.rgb(35,55,50));
   toggleButton.setTextSize(11);LinearLayout.LayoutParams toggleP=new LinearLayout.LayoutParams(-1,dp(34));toggleP.topMargin=dp(7);menu.addView(toggleButton,toggleP);
   GridLayout grid=new GridLayout(this);grid.setColumnCount(3);grid.setRowCount(2);grid.setUseDefaultMargins(false);
   String[] labels={"Pesanan Masuk","Diproses","Selesai","Riwayat","Status Toko","Dashboard"};
@@ -200,7 +200,7 @@ public class FloatingMenuService extends Service {
   String name=st.optString("store_name","Toko Mitra");
   boolean open=st.optBoolean("is_open",false);
   if(id.isEmpty()){throw new Exception("Seller store ID is empty");}
-  if(!open && pendingStoreOpenRequest==null){Log.i(TAG,"Verified store is closed; floating logo stays hidden");new Handler(Looper.getMainLooper()).post(this::stopSelf);return;}
+  // Keep the verified merchant bubble available while the store is closed, so the merchant can reopen it from the APK.
   JSONArray arr=new JSONArray();
   try{
    String raw=request("POST","/rest/v1/rpc/seller_my_order_calls_v2","{}",token);
@@ -211,7 +211,7 @@ public class FloatingMenuService extends Service {
   final String sid=id,sname=name;final boolean isOpen=open;final JSONArray latestOrders=arr;
   new Handler(Looper.getMainLooper()).post(()->{
    orders=latestOrders;storeId=sid;storeName=sname;storeOpen=isOpen;
-   if(isOpen && root==null)showCollapsedBubble();
+   if(root==null)showCollapsedBubble();
    if(stateText!=null)stateText.setText(isOpen?"●  TOKO BUKA":"●  TOKO TUTUP");
    if(toggleButton!=null)toggleButton.setText(isOpen?"TUTUP TOKO":"BUKA TOKO");
    if(menu!=null)updateCounts();
