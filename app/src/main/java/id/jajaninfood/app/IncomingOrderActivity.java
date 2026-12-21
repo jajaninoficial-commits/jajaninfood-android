@@ -69,7 +69,8 @@ public class IncomingOrderActivity extends Activity {
         orderId = getIntent().getStringExtra("order_id");
         String title = getIntent().getStringExtra("order_title");
         String body = getIntent().getStringExtra("order_body");
-        driverCall = title != null && title.toLowerCase().contains("tugas pengantaran");
+        driverCall = getIntent().getBooleanExtra("driver_call",
+                title != null && title.toLowerCase().contains("tugas pengantaran"));
         if (title == null || title.isEmpty()) title = driverCall ? "PANGGILAN TUGAS DRIVER" : "PANGGILAN PESANAN BARU";
         if (body == null || body.isEmpty()) body = "Ada tugas yang menunggu respons Anda.";
 
