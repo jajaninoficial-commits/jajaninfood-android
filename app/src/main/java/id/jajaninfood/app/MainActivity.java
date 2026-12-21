@@ -253,8 +253,9 @@ public class MainActivity extends Activity {
         if (permissionWizardStartedThisSession || isFinishing()) return;
         boolean notificationsAllowed = Build.VERSION.SDK_INT < 33
                 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        NotificationManager notificationManager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         boolean fullScreenAllowed = Build.VERSION.SDK_INT < 34
-                || ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).canUseFullScreenIntent();
+                || (notificationManager != null && notificationManager.canUseFullScreenIntent());
         boolean overlayAllowed = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
         if (notificationsAllowed && fullScreenAllowed && overlayAllowed) return;
         permissionWizardStartedThisSession = true;
