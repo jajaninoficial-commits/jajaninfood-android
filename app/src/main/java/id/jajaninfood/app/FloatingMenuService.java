@@ -63,7 +63,7 @@ public class FloatingMenuService extends Service {
  private void addOrbitEffect(FrameLayout parent,int diameter){
   FrameLayout orbit=new FrameLayout(this);
   FrameLayout.LayoutParams op=new FrameLayout.LayoutParams(dp(diameter),dp(diameter),Gravity.CENTER);
-  View ring=new View(this);GradientDrawable ringBg=new GradientDrawable();ringBg.setShape(GradientDrawable.OVAL);ringBg.setColor(Color.TRANSPARENT);ringBg.setStroke(dp(2),Color.rgb(255,205,45));ring.setBackground(ringBg);
+  View ring=new View(this);GradientDrawable ringBg=new GradientDrawable();ringBg.setShape(GradientDrawable.OVAL);ringBg.setColor(Color.TRANSPARENT);ringBg.setStroke(dp(1),Color.rgb(255,205,45));ring.setBackground(ringBg);
   orbit.addView(ring,new FrameLayout.LayoutParams(-1,-1));
   View dot=new View(this);GradientDrawable dotBg=new GradientDrawable();dotBg.setShape(GradientDrawable.OVAL);dotBg.setColor(Color.rgb(0,177,170));dot.setBackground(dotBg);
   FrameLayout.LayoutParams dotP=new FrameLayout.LayoutParams(dp(5),dp(5),Gravity.TOP|Gravity.CENTER_HORIZONTAL);dotP.topMargin=dp(1);orbit.addView(dot,dotP);
@@ -110,7 +110,7 @@ public class FloatingMenuService extends Service {
    TextView icon=text(icons[i],25,i==2?Color.rgb(0,170,100):Color.rgb(0,151,160),true);icon.setGravity(Gravity.CENTER);tile.addView(icon,new LinearLayout.LayoutParams(-1,dp(34)));
    TextView label=text(labels[i],10,Color.rgb(35,58,65),true);label.setGravity(Gravity.CENTER);tile.addView(label);
    if(i<4){TextView badge=text("0",9,Color.WHITE,true);badge.setGravity(Gravity.CENTER);GradientDrawable bd=new GradientDrawable();bd.setShape(GradientDrawable.OVAL);bd.setColor(Color.rgb(235,65,65));badge.setBackground(bd);FrameLayout tileFrame=new FrameLayout(this);tileFrame.addView(tile,new FrameLayout.LayoutParams(-1,-1));FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(dp(19),dp(19),Gravity.TOP|Gravity.RIGHT);tileFrame.addView(badge,bp);categoryCountBadges[i]=badge;grid.addView(tileFrame,new ViewGroup.LayoutParams(dp(72),dp(76)));}else{grid.addView(tile,new ViewGroup.LayoutParams(dp(72),dp(76)));}
-   tile.setOnClickListener(v->{if(index<=3)showCategory(index,labels[index]);else if(index==4||index==5){Intent i2=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);i2.putExtra("jajanin_open_section",index==4?"status_toko":"dashboard");startActivity(i2);}});
+   tile.setOnClickListener(v->{if(index<=3)showCategory(index,labels[index]);else if(index==4||index==5){Intent i2=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);startActivity(i2);}});
   }
   LinearLayout.LayoutParams gridP=new LinearLayout.LayoutParams(-1,-2);gridP.topMargin=dp(8);menu.addView(grid,gridP);
   detail=new LinearLayout(this);detail.setOrientation(LinearLayout.VERTICAL);detail.setPadding(dp(8),dp(7),dp(8),dp(7));detail.setBackground(bg(Color.rgb(248,252,252),Color.rgb(222,239,238)));detail.setVisibility(View.GONE);
@@ -120,7 +120,7 @@ public class FloatingMenuService extends Service {
   logoWrap=new FrameLayout(this);
   GradientDrawable logoBack=new GradientDrawable();logoBack.setShape(GradientDrawable.OVAL);logoBack.setColor(Color.rgb(0,151,145));logoBack.setStroke(dp(0),Color.TRANSPARENT);logoWrap.setBackground(logoBack);logoWrap.setElevation(dp(18));
   ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(26),dp(26),Gravity.CENTER);logoWrap.addView(logo,lp);logo.setContentDescription("Logo resmi JAJANINfood");addOrbitEffect(logoWrap,44);
+  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(26),dp(26),Gravity.CENTER);logoWrap.addView(logo,lp);logo.setContentDescription("Logo resmi JAJANINfood");addOrbitEffect(logoWrap,36);
   int panelW=dp(252),logoSize=dp(48),overlap=dp(13);
   FrameLayout.LayoutParams menuP;
   FrameLayout.LayoutParams logoP;
@@ -161,7 +161,7 @@ public class FloatingMenuService extends Service {
   ax=Math.max(dp(24),Math.min(ax,sw-dp(24)));ay=Math.max(dp(24),Math.min(ay,sh-dp(24)));
   FrameLayout bubble=new FrameLayout(this);bubble.setBackgroundColor(Color.TRANSPARENT);bubble.setElevation(dp(8));
   View core=new View(this);GradientDrawable coreBg=new GradientDrawable();coreBg.setShape(GradientDrawable.OVAL);coreBg.setColor(Color.rgb(0,151,145));core.setBackground(coreBg);bubble.addView(core,new FrameLayout.LayoutParams(dp(34),dp(34),Gravity.CENTER));
-  ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);bubble.addView(logo,new FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER));logo.setContentDescription("Logo resmi JAJANINfood");addOrbitEffect(bubble,44);
+  ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);bubble.addView(logo,new FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER));logo.setContentDescription("Logo resmi JAJANINfood");addOrbitEffect(bubble,36);
   root=bubble;int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
   params=new WindowManager.LayoutParams(dp(48),dp(48),type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
   params.gravity=Gravity.TOP|Gravity.LEFT;params.x=ax-dp(24);params.y=ay-dp(24);
