@@ -19,19 +19,18 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-}
 
-dependencies {
-    // Firebase Messaging 25.1.3 retains minSdk 23 support.
-    // Firebase Messaging 26.x requires API 24 and would exclude Android 6 devices.
-    implementation("com.google.firebase:firebase-messaging:25.1.3")
-
-    // Release variant is optimized and signed for direct Android installation.
-    // For Play Store publication, replace this temporary signing setup with a private upload key.
     buildTypes {
         getByName("release") {
+            // Produces a signed release APK for direct installation.
+            // Use a private upload key before publishing to Google Play.
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
         }
     }
+}
+
+dependencies {
+    // Firebase Messaging 25.1.3 retains minSdk 23 support.
+    implementation("com.google.firebase:firebase-messaging:25.1.3")
 }
