@@ -34,6 +34,17 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Build debug APK for device testing
+        run: gradle assembleDebug
+
+      - name: Upload debug APK for testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: JAJANINfood-Android-Debug-Test
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Prepare release signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
