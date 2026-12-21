@@ -100,6 +100,7 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if (isJajaninOrigin(Uri.parse(url))) {
+                    installMerchantLogoutGuard();
                     registerPushTokenFromWebSession();
                     deliverIncomingOrderToWeb();
                     promptNotificationPermission();
@@ -304,6 +305,104 @@ public class MainActivity extends Activity {
             // Store open/closed state is read from seller_stores by FloatingMenuService.
             runOnUiThread(() -> syncFloatingMenuFromSavedStoreState());
         }
+
+        @JavascriptInterface
+        public void checkLogoutAllowed(String callbackName) {
+            checkMerchantLogoutAllowed(callbackName);
+        }
+    }
+
+    // APK-only logout guard: verify the authoritative Supabase store state before
+    // allowing the WebView's existing logout function to sign out the merchant.
+    private void checkMerchantLogoutAllowed(String callbackName) {
+        if (callbackName == null || !callbackName.matches("[A-Za-z0-9_]{1,80}")) return;
+        final String token = getSharedPreferences("jajaninfood_auth", MODE_PRIVATE)
+                .getString("access_token", "");
+        new Thread(() -> {
+            boolean allowed = false;
+            String message = "Status toko belum dapat diverifikasi. Periksa koneksi, lalu coba lagi.";
+            try {
+                if (token.isEmpty()) throw new Exception("Sesi mitra belum dapat diverifikasi. Silakan muat ulang aplikasi.");
+                String userRaw = supabaseGet("/auth/v1/user", token);
+                String ownerId = new JSONObject(userRaw).optString("id", "");
+                if (ownerId.isEmpty()) throw new Exception("Akun mitra belum dapat diverifikasi.");
+
+                String storesRaw = supabaseGet(
+                        "/rest/v1/seller_stores?select=id,is_open&owner_id=eq." + ownerId, token);
+                org.json.JSONArray stores = new org.json.JSONArray(storesRaw);
+                boolean hasOpenStore = false;
+                for (int i = 0; i < stores.length(); i++) {
+                    JSONObject store = stores.optJSONObject(i);
+                    if (store != null && store.optBoolean("is_open", false)) {
+                        hasOpenStore = true;
+                        break;
+                    }
+                }
+                allowed = !hasOpenStore;
+                message = allowed ? "" : "Matikan toko terlebih dahulu sebelum keluar. Jika masih ada pesanan aktif, selesaikan pesanan sampai tuntas sebelum mematikan toko.";
+            } catch (Exception e) {
+                android.util.Log.w("JAJANINfoodLogout", "Logout ditahan karena status toko tidak dapat diverifikasi", e);
+            }
+
+            final boolean canLogout = allowed;
+            final String resultMessage = message;
+            runOnUiThread(() -> {
+                if (webView == null) return;
+                String callback = "if(typeof window." + callbackName + "==='function'){window."
+                        + callbackName + "(" + canLogout + "," + JSONObject.quote(resultMessage) + ");}";
+                webView.evaluateJavascript(callback, null);
+            });
+        }).start();
+    }
+
+    private String supabaseGet(String path, String accessToken) throws Exception {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(SUPABASE_URL + path).openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(12000);
+            connection.setReadTimeout(12000);
+            connection.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+            connection.setRequestProperty("Authorization", "Bearer " + accessToken);
+            connection.setRequestProperty("Accept", "application/json");
+            int status = connection.getResponseCode();
+            java.io.InputStream input = status >= 200 && status < 300
+                    ? connection.getInputStream() : connection.getErrorStream();
+            java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[2048];
+            int count;
+            while (input != null && (count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            String body = output.toString("UTF-8");
+            if (status < 200 || status >= 300) throw new Exception("Supabase HTTP " + status);
+            return body;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private void installMerchantLogoutGuard() {
+        if (webView == null) return;
+        String script =
+                "(function(){"
+                + "function install(){"
+                + "if(window.__jajaninNativeLogoutGuard||typeof window.jajaninLogout!=='function')return false;"
+                + "var original=window.jajaninLogout;"
+                + "window.jajaninLogout=async function(){"
+                + "var verdict=await new Promise(function(resolve){"
+                + "var finished=false;var finish=function(ok,msg){if(finished)return;finished=true;resolve({ok:!!ok,msg:msg||''});};"
+                + "window.__jajaninLogoutDecision=finish;"
+                + "try{if(!window.JAJANINfoodNative||typeof window.JAJANINfoodNative.checkLogoutAllowed!=='function'){finish(false,'Pemeriksaan status toko di aplikasi belum tersedia.');return;}"
+                + "window.JAJANINfoodNative.checkLogoutAllowed('__jajaninLogoutDecision');"
+                + "}catch(e){finish(false,'Status toko belum dapat diverifikasi. Periksa koneksi, lalu coba lagi.');}"
+                + "window.setTimeout(function(){finish(false,'Pemeriksaan status toko terlalu lama. Periksa koneksi, lalu coba lagi.');},15000);"
+                + "});"
+                + "if(!verdict.ok){window.alert(verdict.msg||'Matikan toko terlebih dahulu sebelum keluar.');return;}"
+                + "return original.apply(this,arguments);"
+                + "};window.__jajaninNativeLogoutGuard=true;return true;"
+                + "}"
+                + "if(!install()){var tries=0;var timer=window.setInterval(function(){tries++;if(install()||tries>=50)window.clearInterval(timer);},200);}"
+                + "})();";
+        webView.evaluateJavascript(script, null);
     }
 
     private void startFloatingMenuIfAllowed() {
