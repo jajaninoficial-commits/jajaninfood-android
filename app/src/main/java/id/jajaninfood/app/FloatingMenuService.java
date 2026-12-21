@@ -1,276 +1,114 @@
 package id.jajaninfood.app;
 
-import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
-import android.app.Service;
-import android.content.Intent;
-import android.graphics.Color;
-import android.graphics.PixelFormat;
-import android.graphics.Typeface;
+import android.app.*;
+import android.content.*;
+import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
-import android.os.IBinder;
+import android.os.*;
 import android.provider.Settings;
 import android.util.Log;
-import android.view.Gravity;
-import android.view.MotionEvent;
-import android.view.View;
-import android.view.WindowManager;
-import android.util.DisplayMetrics;
-import android.widget.Button;
-import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
+import android.view.*;
+import android.view.animation.*;
+import android.widget.*;
+import org.json.*;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
 
-/**
- * Persistent native JAJANINfood quick-menu bubble.
- * It is independent from the WebView, so it can remain visible above other apps.
- */
+/** Native merchant control panel. Uses the existing official launcher J asset. */
+// Order counts and store status are refreshed periodically while this APK panel is running.
 public class FloatingMenuService extends Service {
-    private static final String TAG = "JAJANINfoodMenu";
-    private static final String CHANNEL_ID = "jajaninfood_floating_menu";
-    private static final int NOTIFICATION_ID = 7302;
-
-    private WindowManager windowManager;
-    private View menuRoot;
-    private WindowManager.LayoutParams windowParams;
-    private LinearLayout expandedMenu;
-    private static final String PREFS = "jajaninfood_floating_menu";
-    private static final String KEY_X = "bubble_x";
-    private static final String KEY_Y = "bubble_y";
-
-    @Override
-    public void onCreate() {
-        super.onCreate();
-        createChannel();
-    }
-
-    @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
-        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
-            stopSelf(startId);
-            return START_NOT_STICKY;
-        }
-
-        Intent openApp = new Intent(this, MainActivity.class);
-        openApp.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent contentIntent = PendingIntent.getActivity(this, 7302, openApp,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                ? new Notification.Builder(this, CHANNEL_ID) : new Notification.Builder(this);
-        Notification notification = builder
-                .setSmallIcon(R.drawable.ic_stat_order)
-                .setContentTitle("JAJANINfood • Menu mengambang aktif")
-                .setContentText("Ketuk ikon J untuk membuka menu cepat di atas aplikasi lain.")
-                .setContentIntent(contentIntent)
-                .setOngoing(true)
-                .setCategory(Notification.CATEGORY_SERVICE)
-                .build();
-        try {
-            startForeground(NOTIFICATION_ID, notification);
-            showBubble();
-        } catch (RuntimeException e) {
-            Log.e(TAG, "Unable to start floating menu", e);
-            stopSelf(startId);
-            return START_NOT_STICKY;
-        }
-        return START_STICKY;
-    }
-
-    private void createChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager != null) {
-                NotificationChannel channel = new NotificationChannel(
-                        CHANNEL_ID, "Menu mengambang JAJANINfood", NotificationManager.IMPORTANCE_LOW);
-                channel.setDescription("Menjaga tombol menu cepat JAJANINfood tampil di atas aplikasi lain.");
-                manager.createNotificationChannel(channel);
-            }
-        }
-    }
-
-    private void showBubble() {
-        if (menuRoot != null) return;
-        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
-        if (windowManager == null) return;
-
-        FrameLayout root = new FrameLayout(this);
-        LinearLayout column = new LinearLayout(this);
-        column.setOrientation(LinearLayout.VERTICAL);
-        column.setGravity(Gravity.CENTER_HORIZONTAL);
-
-        ImageView bubble = new ImageView(this);
-        // Use the app launcher asset, which carries the official JAJANINfood logo.
-        bubble.setImageResource(R.mipmap.ic_launcher);
-        GradientDrawable circle = new GradientDrawable();
-        circle.setShape(GradientDrawable.OVAL);
-        circle.setColor(Color.WHITE);
-        circle.setStroke(dp(3), Color.rgb(255, 196, 0));
-        bubble.setBackground(circle);
-        bubble.setPadding(dp(8), dp(8), dp(8), dp(8));
-        bubble.setElevation(dp(8));
-        bubble.setContentDescription("Menu mengambang JAJANINfood");
-        column.addView(bubble, new LinearLayout.LayoutParams(dp(58), dp(58)));
-
-        expandedMenu = new LinearLayout(this);
-        expandedMenu.setOrientation(LinearLayout.VERTICAL);
-        expandedMenu.setPadding(dp(10), dp(10), dp(10), dp(10));
-        GradientDrawable menuBg = new GradientDrawable();
-        menuBg.setColor(Color.rgb(0, 137, 128));
-        menuBg.setCornerRadius(dp(16));
-        menuBg.setStroke(dp(2), Color.rgb(255, 196, 0));
-        expandedMenu.setBackground(menuBg);
-        expandedMenu.setElevation(dp(10));
-        LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(dp(190), -2);
-        menuParams.topMargin = dp(8);
-
-        TextView title = new TextView(this);
-        title.setText("JAJANINfood");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(15);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        title.setGravity(Gravity.CENTER);
-        expandedMenu.addView(title);
-
-        Button open = makeButton("BUKA APLIKASI", Color.rgb(255, 205, 45), Color.rgb(25, 55, 52));
-        expandedMenu.addView(open);
-        Button hide = makeButton("SEMBUNYIKAN", Color.rgb(0, 105, 98), Color.WHITE);
-        expandedMenu.addView(hide);
-        expandedMenu.setVisibility(View.GONE);
-        column.addView(expandedMenu, menuParams);
-        root.addView(column);
-
-        int type = Build.VERSION.SDK_INT >= 26
-                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                : WindowManager.LayoutParams.TYPE_PHONE;
-        windowParams = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                type,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT);
-        windowParams.gravity = Gravity.TOP | Gravity.END;
-        android.content.SharedPreferences positionPrefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        windowParams.x = positionPrefs.getInt(KEY_X, dp(12));
-        windowParams.y = positionPrefs.getInt(KEY_Y, dp(220));
-        clampPosition();
-
-        bubble.setOnTouchListener(new View.OnTouchListener() {
-            private int startX, startY;
-            private float downX, downY;
-            private boolean dragged;
-
-            @Override
-            public boolean onTouch(View view, MotionEvent event) {
-                switch (event.getAction()) {
-                    case MotionEvent.ACTION_DOWN:
-                        startX = windowParams.x;
-                        startY = windowParams.y;
-                        downX = event.getRawX();
-                        downY = event.getRawY();
-                        dragged = false;
-                        return true;
-                    case MotionEvent.ACTION_MOVE:
-                        int dx = (int) (event.getRawX() - downX);
-                        int dy = (int) (event.getRawY() - downY);
-                        if (Math.abs(dx) > dp(5) || Math.abs(dy) > dp(5)) dragged = true;
-                        if (dragged) {
-                            windowParams.x = Math.max(0, startX - dx);
-                            windowParams.y = Math.max(0, startY + dy);
-                            clampPosition();
-                            try { windowManager.updateViewLayout(menuRoot, windowParams); }
-                            catch (RuntimeException e) { Log.w(TAG, "Bubble position update failed", e); }
-                        }
-                        return true;
-                    case MotionEvent.ACTION_UP:
-                        if (!dragged) {
-                            expandedMenu.setVisibility(expandedMenu.getVisibility() == View.VISIBLE
-                                    ? View.GONE : View.VISIBLE);
-                        } else {
-                            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                                    .putInt(KEY_X, windowParams.x)
-                                    .putInt(KEY_Y, windowParams.y).apply();
-                        }
-                        return true;
-                    default:
-                        return true;
-                }
-            }
-        });
-
-        open.setOnClickListener(v -> {
-            Intent launch = new Intent(this, MainActivity.class);
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            try { startActivity(launch); }
-            catch (RuntimeException e) { Log.e(TAG, "Unable to open JAJANINfood", e); }
-            expandedMenu.setVisibility(View.GONE);
-        });
-        hide.setOnClickListener(v -> stopSelf());
-
-        menuRoot = root;
-        try {
-            windowManager.addView(menuRoot, windowParams);
-            Log.i(TAG, "Native floating menu displayed");
-        } catch (RuntimeException e) {
-            menuRoot = null;
-            Log.e(TAG, "Unable to attach floating menu window", e);
-        }
-    }
-
-    private void clampPosition() {
-        DisplayMetrics metrics = new DisplayMetrics();
-        if (Build.VERSION.SDK_INT >= 30) {
-            android.graphics.Rect bounds = windowManager.getCurrentWindowMetrics().getBounds();
-            metrics.widthPixels = bounds.width();
-            metrics.heightPixels = bounds.height();
-        } else {
-            windowManager.getDefaultDisplay().getMetrics(metrics);
-        }
-        windowParams.x = Math.max(0, Math.min(windowParams.x, metrics.widthPixels - dp(58)));
-        windowParams.y = Math.max(0, Math.min(windowParams.y, metrics.heightPixels - dp(58)));
-    }
-
-    private Button makeButton(String label, int background, int foreground) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setTextSize(12);
-        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        button.setTextColor(foreground);
-        button.setAllCaps(false);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(background);
-        shape.setCornerRadius(dp(10));
-        button.setBackground(shape);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(44));
-        params.topMargin = dp(6);
-        button.setLayoutParams(params);
-        return button;
-    }
-
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
-    }
-
-    private void removeBubble() {
-        if (windowManager != null && menuRoot != null) {
-            try { windowManager.removeView(menuRoot); }
-            catch (RuntimeException e) { Log.w(TAG, "Unable to remove floating menu", e); }
-        }
-        menuRoot = null;
-        expandedMenu = null;
-    }
-
-    @Override
-    public void onDestroy() {
-        removeBubble();
-        stopForeground(true);
-        super.onDestroy();
-    }
-
-    @Override
-    public IBinder onBind(Intent intent) { return null; }
+ private static final String TAG="JAJANINfoodMenu", CHANNEL_ID="jajaninfood_floating_menu";
+ private static final String SUPABASE="https://shnwuyyrfqgmlsrccoqx.supabase.co";
+ private static final String API_KEY=MainActivity.SUPABASE_ANON_KEY;
+ private static final int NOTIFICATION_ID=7302;
+ private static final long STATUS_REFRESH_MS=10000L;
+ private final Handler refreshHandler=new Handler(Looper.getMainLooper());
+ private final Runnable refreshTask=new Runnable(){@Override public void run(){if(root!=null){refreshOrders();refreshHandler.postDelayed(this,STATUS_REFRESH_MS);}}};
+ private WindowManager wm; private View root; private WindowManager.LayoutParams params;
+ private LinearLayout menu, detail; private TextView stateText, countsText; private Button toggleButton;
+ private String storeId="",storeName="Toko Mitra"; private boolean storeOpen=false;
+ private JSONArray orders=new JSONArray();
+ private static final String PREFS="jajaninfood_floating_menu",KEY_X="bubble_x",KEY_Y="bubble_y";
+ @Override public void onCreate(){super.onCreate();createChannel();}
+ @Override public int onStartCommand(Intent intent,int flags,int startId){
+  if(Build.VERSION.SDK_INT>=23&&!Settings.canDrawOverlays(this)){stopSelf(startId);return START_NOT_STICKY;}
+  Intent launch=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+  PendingIntent pi=PendingIntent.getActivity(this,7302,launch,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+  Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL_ID):new Notification.Builder(this);
+  try{startForeground(NOTIFICATION_ID,b.setSmallIcon(R.drawable.ic_stat_order).setContentTitle("JAJANINfood • Menu Mitra").setContentText("Menyiapkan logo toko mitra…").setContentIntent(pi).setOngoing(true).setCategory(Notification.CATEGORY_SERVICE).build());}
+  catch(RuntimeException e){Log.e(TAG,"Floating panel failed",e);stopSelf(startId);return START_NOT_STICKY;}
+  refreshOrders();
+  refreshHandler.removeCallbacks(refreshTask);
+  refreshHandler.postDelayed(refreshTask,STATUS_REFRESH_MS);
+  return START_STICKY;
+ }
+ private void createChannel(){if(Build.VERSION.SDK_INT>=26){NotificationManager n=getSystemService(NotificationManager.class);if(n!=null)n.createNotificationChannel(new NotificationChannel(CHANNEL_ID,"Menu mengambang JAJANINfood",NotificationManager.IMPORTANCE_LOW));}}
+ private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
+ private GradientDrawable bg(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(15));if(stroke!=0)d.setStroke(dp(2),stroke);return d;}
+ private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
+ private Button button(String s,int color,int fg){Button b=new Button(this);b.setText(s);b.setTextSize(12);b.setAllCaps(false);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setTextColor(fg);b.setBackground(bg(color,0));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(43));p.topMargin=dp(5);b.setLayoutParams(p);return b;}
+ private void showBubble(){
+  if(root!=null)return;wm=(WindowManager)getSystemService(WINDOW_SERVICE);if(wm==null)return;
+  LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);column.setGravity(Gravity.CENTER_HORIZONTAL);
+  menu=new LinearLayout(this);menu.setOrientation(LinearLayout.VERTICAL);menu.setPadding(dp(11),dp(10),dp(11),dp(10));menu.setBackground(bg(Color.rgb(0,137,128),Color.rgb(255,196,0)));menu.setElevation(dp(14));
+  menu.addView(text("JAJANINfood MITRA",15,Color.WHITE,true));
+  stateText=text("STATUS TOKO: BUKA",12,Color.rgb(255,225,100),true);stateText.setGravity(Gravity.CENTER);menu.addView(stateText);
+  toggleButton=button("TUTUP TOKO",Color.rgb(255,205,45),Color.rgb(35,55,50));menu.addView(toggleButton);
+  addMenuItem("PESANAN MASUK","Perlu tindakan",0);
+  addMenuItem("PESANAN DIPROSES","Sedang dikerjakan",1);
+  addMenuItem("PESANAN SELESAI","Status pesanan tuntas",2);
+  addMenuItem("RIWAYAT PESANAN","Ditolak, dibatalkan, terlewat",3);
+  Button app=button("DASHBOARD MITRA",Color.rgb(255,196,0),Color.rgb(35,55,50));menu.addView(app);
+  Button close=button("TUTUP PANEL",Color.rgb(0,105,98),Color.WHITE);menu.addView(close);
+  detail=new LinearLayout(this);detail.setOrientation(LinearLayout.VERTICAL);detail.setPadding(dp(10),dp(8),dp(10),dp(8));detail.setBackground(bg(Color.WHITE,Color.rgb(255,196,0)));detail.setVisibility(View.GONE);
+  menu.setVisibility(View.GONE);
+  // Existing launcher image is reused; a rotating yellow ring is drawn around it.
+  FrameLayout logoWrap=new FrameLayout(this);ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+  GradientDrawable ring=new GradientDrawable();ring.setShape(GradientDrawable.OVAL);ring.setColor(Color.TRANSPARENT);ring.setStroke(dp(3),Color.rgb(255,196,0));
+  View ringView=new View(this);ringView.setBackground(ring);FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(dp(54),dp(54));logoWrap.addView(ringView,rp);
+  RotateAnimation spin=new RotateAnimation(0,360,Animation.RELATIVE_TO_SELF,.5f,Animation.RELATIVE_TO_SELF,.5f);spin.setDuration(4200);spin.setRepeatCount(Animation.INFINITE);ringView.startAnimation(spin);
+  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.CENTER);logoWrap.addView(logo,lp);logo.setContentDescription("Logo resmi JAJANINfood");
+  column.addView(menu,new LinearLayout.LayoutParams(dp(238),-2));LinearLayout.LayoutParams detailP=new LinearLayout.LayoutParams(dp(238),-2);detailP.topMargin=dp(6);column.addView(detail,detailP);
+  LinearLayout.LayoutParams logoP=new LinearLayout.LayoutParams(dp(58),dp(58));logoP.topMargin=dp(7);column.addView(logoWrap,logoP);root=column;
+  int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
+  params=new WindowManager.LayoutParams(-2,-2,type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
+  params.gravity=Gravity.TOP|Gravity.END;android.content.SharedPreferences pref=getSharedPreferences(PREFS,MODE_PRIVATE);params.x=pref.getInt(KEY_X,dp(12));params.y=pref.getInt(KEY_Y,dp(220));clamp();
+  logoWrap.setOnTouchListener(new View.OnTouchListener(){int sx,sy;float dx,dy;boolean drag;
+   public boolean onTouch(View v,MotionEvent e){if(e.getAction()==0){sx=params.x;sy=params.y;dx=e.getRawX();dy=e.getRawY();drag=false;return true;}
+    if(e.getAction()==2){int x=(int)(e.getRawX()-dx),y=(int)(e.getRawY()-dy);if(Math.abs(x)>dp(5)||Math.abs(y)>dp(5))drag=true;if(drag){params.x=Math.max(0,sx-x);params.y=Math.max(0,sy+y);clamp();try{wm.updateViewLayout(root,params);}catch(Exception ignored){}}return true;}
+    if(e.getAction()==1){if(!drag){menu.setVisibility(menu.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);detail.setVisibility(View.GONE);refreshOrders();}else pref.edit().putInt(KEY_X,params.x).putInt(KEY_Y,params.y).apply();return true;}return true;}});
+  toggleButton.setOnClickListener(v->setStoreOpen(!storeOpen));
+  app.setOnClickListener(v->{Intent i=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);startActivity(i);});
+  close.setOnClickListener(v->{menu.setVisibility(View.GONE);detail.setVisibility(View.GONE);});
+  try{wm.addView(root,params);}catch(RuntimeException e){root=null;Log.e(TAG,"Cannot attach overlay",e);}
+ }
+ private void addMenuItem(String title,String sub,int category){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);row.setPadding(dp(8),dp(5),dp(8),dp(5));row.setBackground(bg(Color.rgb(0,119,111),Color.rgb(0,119,111)));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(55));p.topMargin=dp(5);menu.addView(row,p);
+  TextView a=text(title+"     0",13,Color.WHITE,true),b=text(sub,10,Color.rgb(225,245,240),false);row.addView(a);row.addView(b);row.setOnClickListener(v->showCategory(category,title));row.setTag(a);
+ }
+ private void showCategory(int category,String title){detail.removeAllViews();detail.setVisibility(View.VISIBLE);detail.addView(text(title,14,Color.rgb(0,105,98),true));int shown=0;
+  for(int i=0;i<orders.length();i++){JSONObject o=orders.optJSONObject(i);if(o==null)continue;String f=o.optString("fulfillment_status",""),s=o.optString("order_status","");
+   boolean match=category==0&&"pending".equals(f)||category==1&&("accepted".equals(f)||"preparing".equals(f)||"ready".equals(f))||category==2&&("completed".equals(f)||"completed".equals(s))||category==3&&("rejected".equals(f)||"cancelled".equals(f)||"cancelled".equals(s));
+   if(match){shown++;TextView item=text(o.optString("order_code","Pesanan")+" • "+o.optString("customer_name","Pembeli")+"\n"+f+" • Rp"+o.optString("store_subtotal","0"),11,Color.DKGRAY,false);item.setPadding(dp(5),dp(8),dp(5),dp(8));detail.addView(item);}}
+  if(shown==0)detail.addView(text("Belum ada pesanan pada kategori ini.",11,Color.GRAY,false));
+  Button back=button("KEMBALI",Color.rgb(0,137,128),Color.WHITE);detail.addView(back);back.setOnClickListener(v->detail.setVisibility(View.GONE));
+ }
+ private void refreshOrders(){new Thread(()->{try{String token=getSharedPreferences("jajaninfood_auth",MODE_PRIVATE).getString("access_token","");if(token.isEmpty()){new Handler(Looper.getMainLooper()).post(this::stopSelf);return;}String raw=request("POST","/rest/v1/rpc/seller_my_order_calls_v2","{}",token);JSONArray arr=new JSONArray(raw);String id="",name="Toko Mitra";boolean open=false;
+  String userRaw=request("GET","/auth/v1/user",null,token);String owner=new JSONObject(userRaw).optString("id","");
+  if(!owner.isEmpty()){String storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&owner_id=eq."+owner+"&limit=1",null,token);JSONArray stores=new JSONArray(storesRaw);if(stores.length()>0){JSONObject st=stores.getJSONObject(0);id=st.optString("id","");name=st.optString("store_name",name);open=st.optBoolean("is_open",false);}}
+  if(id.isEmpty()){new Handler(Looper.getMainLooper()).post(this::stopSelf);return;}
+  final String sid=id,sname=name;final boolean isOpen=open;new Handler(Looper.getMainLooper()).post(()->{orders=arr;storeId=sid;storeName=sname;storeOpen=isOpen;if(root==null)showBubble();if(stateText!=null)stateText.setText(isOpen?"STATUS TOKO: BUKA":"STATUS TOKO: TUTUP");if(toggleButton!=null)toggleButton.setText(isOpen?"TUTUP TOKO":"BUKA TOKO");updateCounts();});}catch(Exception e){Log.w(TAG,"Cannot refresh seller orders",e);new Handler(Looper.getMainLooper()).post(this::stopSelf);}}).start();}
+ private void updateCounts(){int[] c=new int[4];for(int i=0;i<orders.length();i++){JSONObject o=orders.optJSONObject(i);if(o==null)continue;String f=o.optString("fulfillment_status",""),s=o.optString("order_status","");if("pending".equals(f))c[0]++;else if("accepted".equals(f)||"preparing".equals(f)||"ready".equals(f))c[1]++;else if("completed".equals(f)||"completed".equals(s))c[2]++;else if("rejected".equals(f)||"cancelled".equals(f)||"cancelled".equals(s))c[3]++;}
+  String[] titles={"PESANAN MASUK","PESANAN DIPROSES","PESANAN SELESAI","RIWAYAT PESANAN"};for(int i=0;i<menu.getChildCount();i++){View v=menu.getChildAt(i);if(v instanceof LinearLayout&&v.getTag() instanceof TextView){TextView t=(TextView)v.getTag();String old=t.getText().toString();for(int k=0;k<4;k++)if(old.startsWith(titles[k]))t.setText(titles[k]+"     "+c[k]);}}
+ }
+ private void setStoreOpen(boolean open){if(storeId.isEmpty()){Toast.makeText(this,"Data toko belum termuat. Buka aplikasi utama lalu coba lagi.",Toast.LENGTH_LONG).show();refreshOrders();return;}
+  toggleButton.setEnabled(false);new Thread(()->{try{JSONObject body=new JSONObject();body.put("p_store_id",storeId);body.put("p_is_open",open);request("POST","/rest/v1/rpc/seller_set_store_open",body.toString(),getToken());new Handler(Looper.getMainLooper()).post(()->{storeOpen=open;stateText.setText(open?"STATUS TOKO: BUKA":"STATUS TOKO: TUTUP");toggleButton.setText(open?"TUTUP TOKO":"BUKA TOKO");toggleButton.setEnabled(true);Toast.makeText(this,open?"Toko berhasil dibuka":"Toko berhasil ditutup",Toast.LENGTH_SHORT).show();updateCounts();});}
+  catch(Exception e){new Handler(Looper.getMainLooper()).post(()->{toggleButton.setEnabled(true);Toast.makeText(this,"Status toko gagal diubah: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
+ }
+ private String getToken(){return getSharedPreferences("jajaninfood_auth",MODE_PRIVATE).getString("access_token","");}
+ private String request(String method,String path,String body,String token)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(SUPABASE+path).openConnection();try{c.setRequestMethod(method);c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestProperty("apikey",API_KEY);c.setRequestProperty("Authorization","Bearer "+token);c.setRequestProperty("Content-Type","application/json");if(body!=null){c.setDoOutput(true);try(OutputStream o=c.getOutputStream()){o.write(body.getBytes(StandardCharsets.UTF_8));}}int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[2048];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);String result=new String(out.toByteArray(),StandardCharsets.UTF_8);if(code<200||code>=300)throw new Exception(result);return result;}finally{c.disconnect();}}
+ private void clamp(){android.util.DisplayMetrics m=new android.util.DisplayMetrics();if(Build.VERSION.SDK_INT>=30){android.graphics.Rect r=wm.getCurrentWindowMetrics().getBounds();m.widthPixels=r.width();m.heightPixels=r.height();}else wm.getDefaultDisplay().getMetrics(m);params.x=Math.max(0,Math.min(params.x,m.widthPixels-dp(68)));params.y=Math.max(0,Math.min(params.y,m.heightPixels-dp(68)));}
+ private void removeBubble(){if(wm!=null&&root!=null)try{wm.removeView(root);}catch(Exception ignored){}root=null;}
+ @Override public void onDestroy(){refreshHandler.removeCallbacks(refreshTask);removeBubble();stopForeground(true);super.onDestroy();}
+ @Override public IBinder onBind(Intent intent){return null;}
 }
