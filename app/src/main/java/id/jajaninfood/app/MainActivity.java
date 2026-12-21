@@ -358,6 +358,13 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void onSupabaseLogout() {
+            getSharedPreferences("jajaninfood_auth", MODE_PRIVATE).edit()
+                    .remove("access_token").apply();
+            runOnUiThread(MainActivity.this::stopFloatingMenu);
+        }
+
+        @JavascriptInterface
         public void setStoreOpenFromProfile(boolean open) {
             runOnUiThread(() -> {
                 Intent service = new Intent(MainActivity.this, FloatingMenuService.class);
@@ -440,12 +447,16 @@ public class MainActivity extends Activity {
         // SPA login does not reload the page; watch localStorage for the new session.
         String script = "(function(){if(window.__jajaninSessionMonitor)return;"
                 + "window.__jajaninSessionMonitor=true;var last='';"
-                + "function check(){try{for(var i=0;i<localStorage.length;i++){"
+                + "function check(){try{var token='';for(var i=0;i<localStorage.length;i++){"
                 + "var k=localStorage.key(i);if(k&&k.endsWith('-auth-token')){"
                 + "var s=JSON.parse(localStorage.getItem(k)||'{}');"
-                + "if(s&&s.access_token&&s.access_token!==last){last=s.access_token;"
+                + "if(s&&s.access_token){token=s.access_token;break;}}}"
+                + "if(token&&token!==last){last=token;"
                 + "if(window.JAJANINfoodNative&&window.JAJANINfoodNative.onSupabaseSession)"
-                + "window.JAJANINfoodNative.onSupabaseSession(s.access_token);}}}}"
+                + "window.JAJANINfoodNative.onSupabaseSession(token);}"
+                + "else if(!token&&last){last='';"
+                + "if(window.JAJANINfoodNative&&window.JAJANINfoodNative.onSupabaseLogout)"
+                + "window.JAJANINfoodNative.onSupabaseLogout();}}"
                 + "catch(e){}}check();window.setInterval(check,1200);})()";
         webView.evaluateJavascript(script, null);
     }
