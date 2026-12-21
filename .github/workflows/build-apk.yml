@@ -1,4 +1,4 @@
-name: Build JAJANINfood APK
+name: Build JAJANINfood Release
 
 on:
   workflow_dispatch:
@@ -33,12 +33,32 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build debug APK
-        run: gradle clean assembleDebug
+      - name: Prepare release signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64"
+          test -n "$KEYSTORE_PASSWORD"
+          test -n "$KEY_ALIAS"
+          test -n "$KEY_PASSWORD"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/jajaninfood-release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/jajaninfood-release.jks" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
 
-      - name: Upload APK
+      - name: Build signed release APK and AAB
+        run: gradle clean assembleRelease bundleRelease
+
+      - name: Upload release APK and AAB
         uses: actions/upload-artifact@v4
         with:
-          name: JAJANINfood-debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: JAJANINfood-Android-Release
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+          retention-days: 30
