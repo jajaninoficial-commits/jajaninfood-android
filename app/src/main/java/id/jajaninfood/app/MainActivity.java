@@ -461,7 +461,7 @@ public class MainActivity extends Activity {
         String script = "(function(){"
             + "if(window.__jajaninNativeStoreControlsInstalled)return;"
             + "window.__jajaninNativeStoreControlsInstalled=true;"
-            + "function norm(s){return (s||'').replace(/\\\\s+/g,' ').trim().toLowerCase();}"
+            + "function norm(s){return (s||'').replace(/\\s+/g,' ').trim().toLowerCase();}"
             + "function findCard(){"
             + "var phrase='status toko ditampilkan otomatis dari sistem jajaninfood';"
             + "var nodes=[].slice.call(document.querySelectorAll('div,section,article'));"
