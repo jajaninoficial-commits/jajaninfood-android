@@ -264,7 +264,7 @@ public class FloatingMenuService extends Service {
   warning.setBackground(warningBg);
   TextView heading=text("PERHATIAN",13,Color.rgb(105,75,0),true);
   warning.addView(heading);
-  TextView message=text("Masih terdapat "+unfinished+" pesanan yang belum selesai.\\n\\nMenutup toko akan menghentikan pesanan baru. Pesanan yang sudah diterima tetap harus diselesaikan.",11,Color.rgb(75,62,25),false);
+  TextView message=text("Masih terdapat "+unfinished+" pesanan yang belum selesai.\n\nMenutup toko akan menghentikan pesanan baru. Pesanan yang sudah diterima tetap harus diselesaikan.",11,Color.rgb(75,62,25),false);
   message.setPadding(0,dp(5),0,dp(5));
   warning.addView(message);
   detail.addView(warning,new LinearLayout.LayoutParams(-1,-2));
