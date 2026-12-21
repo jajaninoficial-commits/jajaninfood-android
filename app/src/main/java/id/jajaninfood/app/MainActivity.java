@@ -373,6 +373,21 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void refreshStoreStatus() {
+            // Website sudah menyimpan perubahan ke Supabase. Minta panel native
+            // membaca ulang seller_stores.is_open agar status langsung sama.
+            runOnUiThread(() -> {
+                Intent service = new Intent(MainActivity.this, FloatingMenuService.class);
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service);
+                    else startService(service);
+                } catch (RuntimeException e) {
+                    android.util.Log.w("JAJANINfoodMenu", "Unable to refresh native store status", e);
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void setStoreState(boolean storeActive, int visibleProductCount) {
             // The native Android panel is controlled by the authenticated merchant
             // session and Supabase store ownership, never by website UI state.
