@@ -21,6 +21,8 @@ import java.nio.charset.StandardCharsets;
 // Order counts and store status are refreshed periodically while this APK panel is running.
 public class FloatingMenuService extends Service {
  private static final String TAG="JAJANINfoodMenu", CHANNEL_ID="jajaninfood_floating_menu";
+ public static final String ACTION_SET_STORE_OPEN="id.jajaninfood.app.SET_STORE_OPEN";
+ private Boolean pendingStoreOpenRequest=null;
  private static final String SUPABASE="https://shnwuyyrfqgmlsrccoqx.supabase.co";
  private static final String API_KEY=MainActivity.SUPABASE_ANON_KEY;
  private static final int NOTIFICATION_ID=7302;
@@ -39,6 +41,7 @@ public class FloatingMenuService extends Service {
   Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL_ID):new Notification.Builder(this);
   try{startForeground(NOTIFICATION_ID,b.setSmallIcon(R.drawable.ic_stat_order).setContentTitle("JAJANINfood • Menu Mitra").setContentText("Menyiapkan logo toko mitra…").setContentIntent(pi).setOngoing(true).setCategory(Notification.CATEGORY_SERVICE).build());}
   catch(RuntimeException e){Log.e(TAG,"Floating panel failed",e);stopSelf(startId);return START_NOT_STICKY;}
+  if(intent!=null && ACTION_SET_STORE_OPEN.equals(intent.getAction())) pendingStoreOpenRequest=intent.getBooleanExtra("is_open",false);
   refreshOrders();
   refreshHandler.removeCallbacks(refreshTask);
   refreshHandler.postDelayed(refreshTask,5000);
@@ -207,12 +210,11 @@ public class FloatingMenuService extends Service {
   final String sid=id,sname=name;final boolean isOpen=open;final JSONArray latestOrders=arr;
   new Handler(Looper.getMainLooper()).post(()->{
    orders=latestOrders;storeId=sid;storeName=sname;storeOpen=isOpen;
-   if(isOpen){
-    if(root==null)showCollapsedBubble();
-    if(stateText!=null)stateText.setText("STATUS TOKO: BUKA");
-    if(toggleButton!=null)toggleButton.setText("TUTUP TOKO");
-    if(menu!=null)updateCounts();
-   }else{removeBubble();}
+   if(root==null)showCollapsedBubble();
+   if(stateText!=null)stateText.setText(isOpen?"●  TOKO BUKA":"●  TOKO TUTUP");
+   if(toggleButton!=null)toggleButton.setText(isOpen?"TUTUP TOKO":"BUKA TOKO");
+   if(menu!=null)updateCounts();
+   if(pendingStoreOpenRequest!=null){boolean desired=pendingStoreOpenRequest;pendingStoreOpenRequest=null;if(desired!=storeOpen)setStoreOpen(desired);}
   });
  }catch(Exception e){Log.e(TAG,"Cannot verify merchant session/store for floating logo",e);new Handler(Looper.getMainLooper()).post(this::stopSelf);}}).start();}
  private void updateCounts(){
@@ -236,7 +238,7 @@ public class FloatingMenuService extends Service {
     if(stateText!=null)stateText.setText(confirmed?"●  TOKO BUKA":"●  TOKO TUTUP");
     if(toggleButton!=null){toggleButton.setText(confirmed?"TUTUP TOKO":"BUKA TOKO");toggleButton.setEnabled(true);}
     Toast.makeText(this,confirmed?"Toko berhasil dibuka":"Toko berhasil ditutup",Toast.LENGTH_SHORT).show();
-    if(!confirmed)removeBubble();else if(root==null)showCollapsedBubble();
+    if(root==null)showCollapsedBubble();
     refreshOrders();
    });
   }catch(Exception e){Log.e(TAG,"Failed to update store open status",e);new Handler(Looper.getMainLooper()).post(()->{
