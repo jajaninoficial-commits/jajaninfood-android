@@ -1,5 +1,6 @@
 name: Build JAJANINfood Release
 
+# Diagnostic signing check: expose the exact keytool error without exposing secrets.
 on:
   workflow_dispatch:
   push:
