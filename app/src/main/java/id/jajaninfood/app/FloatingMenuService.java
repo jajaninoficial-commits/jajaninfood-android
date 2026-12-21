@@ -155,7 +155,7 @@ public class FloatingMenuService extends Service {
     if(e.getAction()==MotionEvent.ACTION_MOVE){int x=(int)(e.getRawX()-dx),y=(int)(e.getRawY()-dy);if(Math.abs(x)>dp(5)||Math.abs(y)>dp(5))drag=true;if(drag){params.x=Math.max(0,Math.min(sx+x,screenW()-rootW));params.y=Math.max(0,Math.min(sy+y,screenH()-rootH));try{wm.updateViewLayout(root,params);}catch(Exception ignored){}}return true;}
     if(e.getAction()==MotionEvent.ACTION_UP){if(!drag){if(panelExpanded)closePanel();else openPanel();}else{int cx=params.x+(panelOnRight?rootW-dp(24):dp(24));int cy=params.y+(panelOnBottom?rootH-dp(24):dp(24));pref.edit().putInt("bubble_left",cx).putInt("bubble_top",cy).apply();}return true;}return true;}});
   try{wm.addView(root,params);root.setVisibility(View.INVISIBLE);root.setScaleX(.94f);root.setScaleY(.94f);root.setAlpha(0f);root.post(()->{root.setVisibility(View.VISIBLE);root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(new DecelerateInterpolator()).start();panelExpanded=true;});}catch(RuntimeException e){root=null;Log.e(TAG,"Cannot attach overlay",e);}
-  toggleButton.setOnClickListener(v->{if(storeOpen)showCloseStoreWarning();else setStoreOpen(true);});
+  toggleButton.setOnClickListener(v->{if(storeOpen)requestCloseStoreConfirmation();else setStoreOpen(true);});
   updateCounts();
  }
  private void showCollapsedBubble(){
@@ -251,6 +251,32 @@ public class FloatingMenuService extends Service {
    if(!finished)count++;
   }
   return count;
+ }
+ private void requestCloseStoreConfirmation(){
+  if(storeUpdateInFlight)return;
+  if(storeId.isEmpty()){Toast.makeText(this,"Data toko belum termuat. Coba lagi sebentar.",Toast.LENGTH_LONG).show();refreshOrders();return;}
+  if(toggleButton!=null){toggleButton.setEnabled(false);toggleButton.setText("MEMERIKSA PESANAN...");}
+  new Thread(()->{
+   try{
+    String token=getToken();
+    if(token.isEmpty())throw new Exception("Sesi login tidak ditemukan. Silakan login ulang.");
+    // Always fetch the latest order state before deciding whether to close the store.
+    String raw=request("POST","/rest/v1/rpc/seller_my_order_calls_v2","{}",token);
+    JSONArray latestOrders=new JSONArray(raw);
+    new Handler(Looper.getMainLooper()).post(()->{
+     orders=latestOrders;
+     updateCounts();
+     if(toggleButton!=null){toggleButton.setEnabled(true);toggleButton.setText("TUTUP TOKO");}
+     showCloseStoreWarning();
+    });
+   }catch(Exception e){
+    Log.e(TAG,"Cannot verify active orders before closing store",e);
+    new Handler(Looper.getMainLooper()).post(()->{
+     if(toggleButton!=null){toggleButton.setEnabled(true);toggleButton.setText("TUTUP TOKO");}
+     Toast.makeText(this,"Pesanan belum dapat diperiksa. Toko tetap buka. Coba lagi.",Toast.LENGTH_LONG).show();
+    });
+   }
+  }).start();
  }
  private void showCloseStoreWarning(){
   int unfinished=unfinishedOrderCount();
