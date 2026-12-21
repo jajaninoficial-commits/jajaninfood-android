@@ -396,6 +396,9 @@ public class MainActivity extends Activity {
                 try {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service);
                     else startService(service);
+                    // Re-read the authoritative store state and refresh buyer catalog
+                    // after the native service has had time to commit the RPC.
+                    if (webView != null) webView.postDelayed(() -> refreshStoreUiAfterNativeToggle(0), 1800);
                     Toast.makeText(MainActivity.this, open ? "Memproses buka toko..." : "Memproses tutup toko...", Toast.LENGTH_SHORT).show();
                 } catch (RuntimeException e) {
                     Toast.makeText(MainActivity.this, "Panel mitra belum aktif. Aktifkan izin layar mengambang.", Toast.LENGTH_LONG).show();
@@ -439,6 +442,18 @@ public class MainActivity extends Activity {
     }
 
 
+    private void refreshStoreUiAfterNativeToggle(int attempt) {
+        if (webView == null || !jajaninPageReady || attempt >= 5) return;
+        String refresh = "(async function(){try{"
+                + "if(typeof window.jajaninRefreshStoreStatus==='function'){await window.jajaninRefreshStoreStatus();}"
+                + "else {if(typeof window.jajaninLoadOwnStore==='function')await window.jajaninLoadOwnStore();"
+                + "if(typeof window.jajaninLoadPublicCatalog==='function')await window.jajaninLoadPublicCatalog();}"
+                + "if(typeof window.__jajaninNativeStoreControlsRefresh==='function')window.__jajaninNativeStoreControlsRefresh();"
+                + "}catch(e){console.warn('Refresh status toko Android:',e);}})()";
+        webView.evaluateJavascript(refresh, null);
+        if (attempt < 4) webView.postDelayed(() -> refreshStoreUiAfterNativeToggle(attempt + 1), 2400);
+    }
+
     private void injectNativeStoreControls(WebView view) {
         String script = "(function(){"
             + "if(window.__jajaninNativeStoreControlsInstalled)return;window.__jajaninNativeStoreControlsInstalled=true;"
@@ -456,12 +471,12 @@ public class MainActivity extends Activity {
             + "var label=document.createElement('div');label.textContent='KONTROL BUKA / TUTUP TOKO';label.style.cssText='font-weight:700;font-size:13px;color:#087c74';wrap.appendChild(label);"
             + "var note=document.createElement('div');note.textContent='Khusus aplikasi Android. Status tersinkron dengan panel mengambang J.';note.style.cssText='font-size:12px;color:#58716d';wrap.appendChild(note);"
             + "var b=document.createElement('button');b.type='button';b.id='jajanin-native-store-toggle';b.style.cssText='width:100%;border:0;border-radius:10px;padding:13px 10px;background:#ffd12e;color:#173b36;font-weight:800;font-size:14px';wrap.appendChild(b);"
-            + "b.onclick=function(){var open=b.getAttribute('data-next-open')==='true';if(!confirm((open?'Buka':'Tutup')+' toko sekarang?'))return;b.disabled=true;b.textContent='MENYIMPAN...';bridge.setStoreOpenFromProfile(open);window.setTimeout(function(){b.disabled=false;update()},2500)};"
+            + "b.onclick=function(){var open=b.getAttribute('data-next-open')==='true';if(!confirm((open?'Buka':'Tutup')+' toko sekarang?'))return;b.disabled=true;b.setAttribute('data-wait-open',String(open));b.textContent='MENYIMPAN...';bridge.setStoreOpenFromProfile(open);window.setTimeout(function(){if(b.getAttribute('data-wait-open')!==null){b.removeAttribute('data-wait-open');b.disabled=false;update()}},15000)};"
             + "card.appendChild(wrap);}"
-            + "function update(){var t=norm(card.innerText);var isOpen=/online/.test(t)&&!/offline/.test(t);var b=wrap.querySelector('#jajanin-native-store-toggle');if(!b)return;b.setAttribute('data-next-open',String(!isOpen));b.textContent=isOpen?'TUTUP TOKO':'BUKA TOKO';b.style.background=isOpen?'#ffd12e':'#d8f5e9';}"
+            + "function update(){var t=norm(card.innerText);var isOpen=/online/.test(t)&&!/offline/.test(t);var b=wrap.querySelector('#jajanin-native-store-toggle');if(!b)return;b.setAttribute('data-next-open',String(!isOpen));b.textContent=isOpen?'TUTUP TOKO':'BUKA TOKO';b.style.background=isOpen?'#ffd12e':'#d8f5e9';if(b.getAttribute('data-wait-open')===String(isOpen)){b.removeAttribute('data-wait-open');b.disabled=false;}}"
             + "update();return true;"
             + "}catch(e){return false;}}"
-            + "add();window.setInterval(add,6000);"
+            + "window.__jajaninNativeStoreControlsRefresh=update;add();window.setInterval(add,6000);"
             + "})();";
         view.evaluateJavascript(script, null);
     }
