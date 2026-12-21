@@ -251,6 +251,12 @@ public class MainActivity extends Activity {
 
     private void promptNotificationPermission() {
         if (permissionWizardStartedThisSession || isFinishing()) return;
+        boolean notificationsAllowed = Build.VERSION.SDK_INT < 33
+                || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        boolean fullScreenAllowed = Build.VERSION.SDK_INT < 34
+                || ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).canUseFullScreenIntent();
+        boolean overlayAllowed = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
+        if (notificationsAllowed && fullScreenAllowed && overlayAllowed) return;
         permissionWizardStartedThisSession = true;
         new AlertDialog.Builder(this)
             .setTitle("Pengaturan izin JAJANINfood")
