@@ -181,7 +181,7 @@ public class FloatingMenuService extends Service {
  }
  private void showCategory(int category,String title){detail.removeAllViews();detail.setVisibility(View.VISIBLE);detail.addView(text(title,14,Color.rgb(0,105,98),true));int shown=0;
   for(int i=0;i<orders.length();i++){JSONObject o=orders.optJSONObject(i);if(o==null)continue;String f=o.optString("fulfillment_status",""),s=o.optString("order_status","");
-   boolean match=category==0&&"pending".equals(f)||category==1&&("accepted".equals(f)||"preparing".equals(f)||"ready".equals(f))||category==2&&("completed".equals(f)||"completed".equals(s))||category==3&&("rejected".equals(f)||"cancelled".equals(f)||"cancelled".equals(s));
+   boolean match=category==0&&"pending".equals(f)||category==1&&("accepted".equals(f)||"preparing".equals(f)||"ready".equals(f))||category==2&&("completed".equals(f)||"completed".equals(s))||category==3&&("rejected".equals(f)||"cancelled".equals(f)||"rejected".equals(s)||"cancelled".equals(s));
    if(match){shown++;final String orderId=o.optString("order_id","");
    TextView item=text(o.optString("order_code","Pesanan")+" • "+o.optString("customer_name","Pembeli")+"\n"+f+" • Rp"+o.optString("store_subtotal","0"),11,Color.DKGRAY,false);item.setPadding(dp(5),dp(8),dp(5),dp(8));item.setBackground(bg(Color.WHITE,Color.rgb(225,238,237)));item.setOnClickListener(v->{if(orderId.isEmpty()){Toast.makeText(this,"ID pesanan tidak tersedia.",Toast.LENGTH_SHORT).show();return;}Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);open.putExtra("order_id",orderId);startActivity(open);});detail.addView(item);}}
   if(shown==0)detail.addView(text("Belum ada pesanan pada kategori ini.",11,Color.GRAY,false));
@@ -218,7 +218,7 @@ public class FloatingMenuService extends Service {
    if(stateText!=null)stateText.setText(isOpen?"●  TOKO BUKA":"●  TOKO TUTUP");
    if(toggleButton!=null)toggleButton.setText(isOpen?"TUTUP TOKO":"BUKA TOKO");
    if(menu!=null)updateCounts();
-   if(pendingStoreOpenRequest!=null){boolean desired=pendingStoreOpenRequest;pendingStoreOpenRequest=null;if(desired!=storeOpen)setStoreOpen(desired);else if(!overlayAllowed)stopSelf();}
+   if(pendingStoreOpenRequest!=null){boolean desired=pendingStoreOpenRequest;pendingStoreOpenRequest=null;if(desired!=storeOpen)setStoreOpen(desired);else if(Build.VERSION.SDK_INT>=23&&!Settings.canDrawOverlays(FloatingMenuService.this))stopSelf();}
   });
  }catch(Exception e){Log.e(TAG,"Cannot verify merchant session/store for floating logo",e);new Handler(Looper.getMainLooper()).post(this::stopSelf);}}).start();}
  private void updateCounts(){
