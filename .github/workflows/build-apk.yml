@@ -1,13 +1,10 @@
-name: Build JAJANINfood APK
+name: Build JAJANINfood Release APK
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - main
-      - work/android-webview-foundation
-      - feature/store-status-realtime-sync
-      - fix/floating-panel-actions-store-toggle
+      - fix/webview-touch-freeze
 
 permissions:
   contents: read
@@ -35,12 +32,12 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build debug APK
-        run: gradle clean assembleDebug
+      - name: Build signed release APK
+        run: gradle clean assembleRelease
 
-      - name: Upload APK
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: JAJANINfood-debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: JAJANINfood-Release-APK
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
