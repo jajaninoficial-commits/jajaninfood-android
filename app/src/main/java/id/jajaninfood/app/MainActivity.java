@@ -466,7 +466,7 @@ public class MainActivity extends Activity {
                 + "if(s&&s.access_token&&s.access_token!==last){last=s.access_token;"
                 + "if(window.JAJANINfoodNative&&window.JAJANINfoodNative.onSupabaseSession)"
                 + "window.JAJANINfoodNative.onSupabaseSession(s.access_token);}}}"
-                + "catch(e){}}check();window.setInterval(check,1200);})()";
+                + "catch(e){}}check();window.setInterval(check,300);})()";
         webView.evaluateJavascript(script, null);
     }
 
