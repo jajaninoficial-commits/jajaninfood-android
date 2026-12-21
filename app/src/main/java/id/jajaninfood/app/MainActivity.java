@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
     private int specialPermissionStep = 0;
     private boolean permissionWizardStartedThisSession = false;
     private String pendingOrderId;
+    private boolean jajaninPageReady = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -101,9 +102,16 @@ public class MainActivity extends Activity {
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                jajaninPageReady = false;
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if (isJajaninOrigin(Uri.parse(url))) {
+                    jajaninPageReady = true;
                     // Hide only the legacy floating merchant logo/menu from the website.
                     // Keep the bottom navigation, checkout controls, and order-call UI intact.
                     String hideLegacyFloatingLogo = "(function(){"
@@ -234,7 +242,7 @@ public class MainActivity extends Activity {
     }
 
     private void deliverIncomingOrderToWeb() {
-        if (webView == null || pendingOrderId == null) return;
+        if (webView == null || pendingOrderId == null || !jajaninPageReady) return;
         final String orderId = pendingOrderId;
         pendingOrderId = null;
         String safeId = JSONObject.quote(orderId);
