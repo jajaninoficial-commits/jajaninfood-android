@@ -454,7 +454,7 @@ public class MainActivity extends Activity {
             + "function update(){var t=norm(card.innerText);var isOpen=/online/.test(t)&&!/offline/.test(t);var b=wrap.querySelector('#jajanin-native-store-toggle');if(!b)return;b.setAttribute('data-next-open',String(!isOpen));b.textContent=isOpen?'TUTUP TOKO':'BUKA TOKO';b.style.background=isOpen?'#ffd12e':'#d8f5e9';}"
             + "update();return true;"
             + "}catch(e){return false;}}"
-            + "add();var attempts=0;var timer=window.setInterval(function(){attempts++;if(add()||attempts>=60)window.clearInterval(timer)},1000);"
+            + "add();window.setInterval(add,2500);"
             + "})();";
         view.evaluateJavascript(script, null);
     }
