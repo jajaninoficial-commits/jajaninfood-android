@@ -48,7 +48,9 @@ public class FloatingMenuService extends Service {
   // Show the merchant's small logo immediately; verify the account/store and load orders asynchronously.
   // This avoids making the overlay wait for multiple Supabase requests before becoming visible.
   String savedToken=getSharedPreferences("jajaninfood_auth",MODE_PRIVATE).getString("access_token","");
-  if(overlayAllowed && !savedToken.isEmpty()) showCollapsedBubble();
+  android.content.SharedPreferences storePrefs=getSharedPreferences(PREFS,MODE_PRIVATE);
+  boolean cachedStoreClosed=storePrefs.contains("store_open")&&!storePrefs.getBoolean("store_open",false);
+  if(overlayAllowed && !savedToken.isEmpty() && !cachedStoreClosed) showCollapsedBubble();
   refreshOrders();
   refreshHandler.removeCallbacks(refreshTask);
   if(overlayAllowed)refreshHandler.postDelayed(refreshTask,5000);
@@ -218,8 +220,11 @@ public class FloatingMenuService extends Service {
   new Handler(Looper.getMainLooper()).post(()->{
    orders=latestOrders;storeId=sid;storeName=sname;storeOpen=isOpen;
    getSharedPreferences(PREFS,MODE_PRIVATE).edit().putBoolean("store_open",isOpen).apply();
+   if(!isOpen){
+    refreshHandler.removeCallbacks(refreshTask);removeBubble();stopSelf();return;
+   }
    if(root==null&& (Build.VERSION.SDK_INT<23||Settings.canDrawOverlays(FloatingMenuService.this)))showCollapsedBubble();
-   if(stateText!=null)stateText.setText(isOpen?"●  TOKO BUKA":"●  TOKO TUTUP");
+   if(stateText!=null)stateText.setText("●  TOKO BUKA");
    if(toggleButton!=null)toggleButton.setText(isOpen?"TUTUP TOKO":"BUKA TOKO");
    if(menu!=null)updateCounts();
    if(pendingStoreOpenRequest!=null){boolean desired=pendingStoreOpenRequest;pendingStoreOpenRequest=null;if(desired!=storeOpen)setStoreOpen(desired);else if(Build.VERSION.SDK_INT>=23&&!Settings.canDrawOverlays(FloatingMenuService.this))stopSelf();}
@@ -322,6 +327,7 @@ public class FloatingMenuService extends Service {
     if(stateText!=null)stateText.setText(confirmed?"●  TOKO BUKA":"●  TOKO TUTUP");
     if(toggleButton!=null){toggleButton.setText(confirmed?"TUTUP TOKO":"BUKA TOKO");toggleButton.setEnabled(true);}
     Toast.makeText(this,confirmed?"Toko berhasil dibuka":"Toko berhasil ditutup",Toast.LENGTH_SHORT).show();
+    if(!confirmed){refreshHandler.removeCallbacks(refreshTask);removeBubble();stopSelf();return;}
     boolean overlay=Build.VERSION.SDK_INT<23||Settings.canDrawOverlays(FloatingMenuService.this);
     if(overlay){if(root==null)showCollapsedBubble();refreshOrders();}else stopSelf();
    });
