@@ -45,6 +45,10 @@ public class FloatingMenuService extends Service {
   try{startForeground(NOTIFICATION_ID,b.setSmallIcon(R.drawable.ic_stat_order).setContentTitle("JAJANINfood • Menu Mitra").setContentText("Menyiapkan logo toko mitra…").setContentIntent(pi).setOngoing(true).setCategory(Notification.CATEGORY_SERVICE).build());}
   catch(RuntimeException e){Log.e(TAG,"Floating panel failed",e);stopSelf(startId);return START_NOT_STICKY;}
   if(intent!=null && ACTION_SET_STORE_OPEN.equals(intent.getAction())) pendingStoreOpenRequest=intent.getBooleanExtra("is_open",false);
+  // Show the merchant's small logo immediately; verify the account/store and load orders asynchronously.
+  // This avoids making the overlay wait for multiple Supabase requests before becoming visible.
+  String savedToken=getSharedPreferences("jajaninfood_auth",MODE_PRIVATE).getString("access_token","");
+  if(overlayAllowed && !savedToken.isEmpty()) showCollapsedBubble();
   refreshOrders();
   refreshHandler.removeCallbacks(refreshTask);
   if(overlayAllowed)refreshHandler.postDelayed(refreshTask,5000);
