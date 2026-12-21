@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - work/android-webview-foundation
+      - feature/floating-merchant-logo-v2
 
 permissions:
   contents: read
