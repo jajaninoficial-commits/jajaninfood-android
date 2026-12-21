@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
     private static final int LOCATION_PERMISSION_REQUEST = 4101;
     private static final int FILE_CHOOSER_REQUEST = 4102;
     private static final String SUPABASE_URL = "https://shnwuyyrfqgmlsrccoqx.supabase.co";
-    private static final String SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNobnd1eXlyZnFnbWxzcmNjb3F4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3MjQxMTEsImV4cCI6MjEwOTMwMDExMX0.nF3_Na-dnM5_DwCTeC6IIyUL0dkKeysebPly8U5VcIE";
+    static final String SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNobnd1eXlyZnFnbWxzcmNjb3F4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3MjQxMTEsImV4cCI6MjEwOTMwMDExMX0.nF3_Na-dnM5_DwCTeC6IIyUL0dkKeysebPly8U5VcIE";
 
     private WebView webView;
     private ProgressBar progressBar;
@@ -269,17 +269,25 @@ public class MainActivity extends Activity {
     }
 
     private void syncFloatingMenuFromSavedStoreState() {
-        boolean enabled = getSharedPreferences("jajaninfood_store_state", MODE_PRIVATE)
-                .getBoolean("floating_menu_enabled", false);
-        if (enabled) startFloatingMenuIfAllowed();
+        String token = getSharedPreferences("jajaninfood_auth", MODE_PRIVATE)
+                .getString("access_token", "");
+        if (!token.isEmpty()) syncMerchantFloatingMenuFromSession(token);
         else stopFloatingMenu();
     }
 
     private void setFloatingMenuEnabled(boolean enabled) {
-        getSharedPreferences("jajaninfood_store_state", MODE_PRIVATE).edit()
-                .putBoolean("floating_menu_enabled", enabled).apply();
-        if (enabled) startFloatingMenuIfAllowed();
-        else stopFloatingMenu();
+        // The database is authoritative. A closed store must keep the J panel visible.
+        syncFloatingMenuFromSavedStoreState();
+    }
+
+    private void syncMerchantFloatingMenuFromSession(String accessToken) {
+        if (accessToken == null || accessToken.trim().isEmpty()) {
+            stopFloatingMenu();
+            return;
+        }
+        getSharedPreferences("jajaninfood_auth", MODE_PRIVATE).edit()
+                .putString("access_token", accessToken).apply();
+        startFloatingMenuIfAllowed();
     }
 
     private void stopFloatingMenu() {
@@ -292,12 +300,9 @@ public class MainActivity extends Activity {
     private final class StoreOverlayBridge {
         @JavascriptInterface
         public void setStoreState(boolean storeActive, int visibleProductCount) {
-            final boolean shouldShow = storeActive && visibleProductCount > 0;
-            runOnUiThread(() -> {
-                if (webView == null || webView.getUrl() == null
-                        || !isJajaninOrigin(Uri.parse(webView.getUrl()))) return;
-                setFloatingMenuEnabled(shouldShow);
-            });
+            // The authenticated Supabase session controls the native panel.
+            // Store open/closed state is read from seller_stores by FloatingMenuService.
+            runOnUiThread(() -> syncFloatingMenuFromSavedStoreState());
         }
     }
 
@@ -326,6 +331,7 @@ public class MainActivity extends Activity {
                     getSharedPreferences("jajaninfood_auth", MODE_PRIVATE).edit()
                             .putString("access_token", accessToken).apply();
                     new Thread(() -> sendPushTokenRegistration(fcmToken, accessToken)).start();
+                    syncMerchantFloatingMenuFromSession(accessToken);
                 } catch (Exception ignored) {
                     // No authenticated Supabase session is available in this WebView yet.
                 }
