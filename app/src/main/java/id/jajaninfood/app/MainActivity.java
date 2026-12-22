@@ -688,6 +688,7 @@ public class MainActivity extends Activity {
             specialPermissionStep = 4;
             if (!Settings.canDrawOverlays(this)) {
                 pendingNativeStoreOpenAfterPermission = null;
+                pendingRefreshAfterOverlayPermission = false;
                 Toast.makeText(this, "Izin layar mengambang belum aktif. Panel toko belum dapat ditampilkan.", Toast.LENGTH_LONG).show();
             } else {
                 Toast.makeText(this, "Izin layar mengambang aktif.", Toast.LENGTH_SHORT).show();
