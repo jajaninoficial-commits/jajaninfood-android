@@ -182,7 +182,9 @@ public class MainActivity extends Activity {
                 Intent intent;
                 try {
                     intent = params.createIntent();
-                    startActivityForResult(intent, FILE_CHOOSER_REQUEST);
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    Intent chooser = Intent.createChooser(intent, "Pilih foto");
+                    startActivityForResult(chooser, FILE_CHOOSER_REQUEST);
                     return true;
                 } catch (RuntimeException e) {
                     pendingFileCallback = null;
@@ -493,70 +495,23 @@ public class MainActivity extends Activity {
 
 
     private void injectNativeStoreControls(WebView view) {
-        // Android must expose its own store switch even when the website markup changes.
-        // The website section has a stable ID; do not depend on translated or descriptive text.
+        // Keep the existing website UI unchanged. Observe its original store switch
+        // and notify the native overlay only after the website has refreshed its state.
         String script = "(function(){"
-            + "var attempts=0;"
-            + "function norm(s){return (s||'').replace(/\\s+/g,' ').trim().toLowerCase();}"
-            + "function add(){try{"
-            + "var bridge=window.JAJANINfoodNative;"
-            + "if(!bridge||!bridge.setStoreOpenFromProfile||!bridge.getStoreOpenStatus)return false;"
-            + "if(!window.__jajaninAndroidLogoutGuard){window.__jajaninAndroidLogoutGuard=true;function blockLogout(ev,el){try{if(bridge.getStoreOpenStatus()!=='true'||!el)return false;var label=norm((el.innerText||el.value||'')+' '+(el.id||'')+' '+(el.className||'')+' '+(el.getAttribute('name')||'')+' '+(el.getAttribute('data-action')||'')+' '+(el.getAttribute('aria-label')||'')+' '+(el.getAttribute('title')||'')+' '+(el.getAttribute('href')||''));if(!/\\b(logout|log out|signout|sign out|keluar)\\b/.test(label))return false;ev.preventDefault();ev.stopImmediatePropagation();alert('Toko masih BUKA. Tutup toko terlebih dahulu sebelum keluar dari akun.');return true;}catch(e){return false;}}document.addEventListener('click',function(ev){var el=ev.target&&ev.target.closest?ev.target.closest('button,a,[role=button],input[type=submit],[data-action],[id]'):null;blockLogout(ev,el);},true);document.addEventListener('submit',function(ev){var form=ev.target;if(!form)return;var hint=norm((form.action||'')+' '+(form.id||'')+' '+(form.className||''));if(/\\b(logout|signout|keluar)\\b/.test(hint)||form.querySelector('[id*=logout],[class*=logout],[data-action*=logout]'))blockLogout(ev,form);},true);}"
-            + "var panel=document.getElementById('jajanin-store-mode-panel')||document.querySelector('section[aria-label=\\\"Pengaturan status toko\\\"]');"
-            + "if(!panel){var heads=Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,strong,b,div,span'));"
-            + "var heading=heads.find(function(el){var t=norm(el.innerText||el.textContent);return t.indexOf('status toko')>=0&&t.length<=48;});"
-            + "if(heading){panel=heading.closest('section,article')||heading.parentElement?.parentElement||heading.parentElement;}}"
-            + "if(!panel){var dashboard=document.getElementById('seller-dashboard');"
-            + "if(dashboard&&dashboard.offsetParent!==null){panel=document.getElementById('jajanin-native-store-panel');"
-            + "if(!panel){panel=document.createElement('section');panel.id='jajanin-native-store-panel';"
-            + "panel.setAttribute('aria-label','Pengaturan status toko Android');"
-            + "panel.style.cssText='box-sizing:border-box;display:block;width:100%;margin:12px 0;padding:14px;border:1px solid #8ed8ce;border-radius:14px;background:#effcf9';"
-            + "var heading=document.createElement('div');heading.textContent='🏪 STATUS TOKO ANDROID';"
-            + "heading.style.cssText='font-weight:800;font-size:14px;color:#087c74;margin-bottom:8px';panel.appendChild(heading);"
-            + "dashboard.insertBefore(panel,dashboard.children.length>1?dashboard.children[1]:null);}}}"
-            + "if(!panel)return false;"
-            + "var wrap=panel.querySelector('#jajanin-native-store-controls');"
-            + "if(!wrap){"
-            + "wrap=document.createElement('div');wrap.id='jajanin-native-store-controls';"
-            + "wrap.style.cssText='box-sizing:border-box;display:flex;flex-direction:column;gap:8px;width:100%;margin:12px 0;padding:12px;border:1px solid #8ed8ce;border-radius:13px;background:#effcf9';"
-            + "var label=document.createElement('div');label.textContent='KONTROL TOKO ANDROID';"
-            + "label.style.cssText='font-weight:800;font-size:13px;color:#087c74;line-height:1.4';wrap.appendChild(label);"
-            + "var note=document.createElement('div');note.id='jajanin-native-store-note';"
-            + "note.textContent='Tombol khusus aplikasi Android. Status toko disimpan ke server.';"
-            + "note.style.cssText='font-size:12px;color:#526b67;line-height:1.45';wrap.appendChild(note);"
-            + "var b=document.createElement('button');b.type='button';b.id='jajanin-native-store-toggle';"
-            + "b.style.cssText='box-sizing:border-box;display:block;width:100%;min-height:48px;padding:12px 14px;border:0;border-radius:11px;background:#d8f5e9;color:#12443c;font-weight:800;font-size:15px;line-height:1.3;touch-action:manipulation';"
-            + "b.onclick=function(){var open=b.getAttribute('data-next-open')==='true';"
-            + "if(!confirm((open?'Buka':'Tutup')+' toko sekarang?'))return;"
-            + "b.disabled=true;b.textContent='MENYIMPAN STATUS TOKO…';"
-            + "try{var websiteSwitch=panel.querySelector('#jajanin-store-switches .jajanin-store-switch-btn.'+(open?'is-closed':'is-open'));"
-            + "if(websiteSwitch){websiteSwitch.click();window.setTimeout(function(){b.disabled=false;update();},2200);return;}"
-            + "bridge.setStoreOpenFromProfile(open);}catch(e){b.disabled=false;update();alert('Perintah status toko gagal dikirim.');return;}"
-            + "window.setTimeout(function(){b.disabled=false;update();},1800);};"
-            + "wrap.appendChild(b);"
-            + "var switches=panel.querySelector('#jajanin-store-switches');"
-            + "if(switches&&switches.parentNode===panel)panel.insertBefore(wrap,switches);else panel.appendChild(wrap);"
-            + "}"
-            + "function update(){try{var b=wrap.querySelector('#jajanin-native-store-toggle');if(!b)return;"
-            + "var saved=bridge.getStoreOpenStatus();"
-            + "var openButton=panel.querySelector('#jajanin-store-switches .jajanin-store-switch-btn.is-open');"
-            + "var switchText=norm((panel.querySelector('#jajanin-store-switches')||{}).innerText||'');"
-            + "var isOpen=saved==='true'?true:saved==='false'?false:(!!openButton||(/online/.test(switchText)&&!/offline/.test(switchText)));"
-            + "b.setAttribute('data-next-open',String(!isOpen));"
-            + "b.textContent=isOpen?'TUTUP TOKO':'BUKA TOKO';"
-            + "b.style.background=isOpen?'#ffe18a':'#d8f5e9';"
-            + "var note=wrap.querySelector('#jajanin-native-store-note');"
-            + "if(note)note.textContent=isOpen?'Toko sedang buka. Tekan TUTUP TOKO untuk menghentikan pesanan baru.':'Toko sedang tutup. Tekan BUKA TOKO agar produk tersedia bagi pembeli.';"
-            + "}catch(e){}}"
-            + "update();"
-            + "if(!window.__jajaninNativeStoreTogglePoll){window.__jajaninNativeStoreTogglePoll=window.setInterval(function(){"
-            + "if(!document.documentElement.contains(panel)){window.clearInterval(window.__jajaninNativeStoreTogglePoll);window.__jajaninNativeStoreTogglePoll=0;return;}"
-            + "update();},1000);}"
-            + "// Avoid observing mutations made by update() itself; polling prevents a WebView mutation loop."
-
-            + "return true;"
-            + "}catch(e){return false;}}"
-            + "if(!add()){var timer=window.setInterval(function(){attempts++;if(add()||attempts>=90)window.clearInterval(timer);},500);}"
+            + "if(window.__jajaninNativeStoreObserver)return;window.__jajaninNativeStoreObserver=true;"
+            + "document.addEventListener('click',function(ev){"
+            + "var button=ev.target&&ev.target.closest?ev.target.closest('#jajanin-store-switches .jajanin-store-switch-btn'):null;"
+            + "if(!button)return;"
+            + "var row=button.closest('.jajanin-store-switch-row');"
+            + "var requestedOpen=button.classList.contains('is-closed');"
+            + "var tries=0;"
+            + "var check=function(){tries++;"
+            + "var current=row&&row.querySelector('.jajanin-store-switch-btn');"
+            + "if(current&&((requestedOpen&&current.classList.contains('is-open'))||(!requestedOpen&&current.classList.contains('is-closed')))){"
+            + "try{window.JAJANINfoodNative&&window.JAJANINfoodNative.onWebsiteStoreStatusChanged(requestedOpen);}catch(e){}return;}"
+            + "if(tries<12)window.setTimeout(check,500);"
+            + "};window.setTimeout(check,500);"
+            + "},true);"
             + "})();";
         view.evaluateJavascript(script, null);
     }
