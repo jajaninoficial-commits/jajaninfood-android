@@ -463,6 +463,7 @@ public class MainActivity extends Activity {
             + "function add(){try{"
             + "var bridge=window.JAJANINfoodNative;"
             + "if(!bridge||!bridge.setStoreOpenFromProfile||!bridge.getStoreOpenStatus)return false;"
+            + "if(!window.__jajaninAndroidLogoutGuard){window.__jajaninAndroidLogoutGuard=true;document.addEventListener('click',function(ev){try{if(bridge.getStoreOpenStatus()!=='true')return;var el=ev.target&&ev.target.closest?ev.target.closest('button,a,[role=button],input[type=submit]'):null;if(!el)return;var label=norm((el.innerText||el.value||'')+' '+(el.getAttribute('aria-label')||'')+' '+(el.getAttribute('title')||'')+' '+(el.getAttribute('href')||''));if(/\\b(logout|log out|signout|sign out|keluar)\\b/.test(label)){ev.preventDefault();ev.stopImmediatePropagation();alert('Toko masih BUKA. Tutup toko terlebih dahulu sebelum keluar dari akun.');}}catch(e){}},true);}"
             + "var panel=document.getElementById('jajanin-store-mode-panel')||document.querySelector('section[aria-label=\\\"Pengaturan status toko\\\"]');"
             + "if(!panel){var dashboard=document.getElementById('seller-dashboard');"
             + "if(dashboard&&dashboard.offsetParent!==null){panel=document.getElementById('jajanin-native-store-panel');"
