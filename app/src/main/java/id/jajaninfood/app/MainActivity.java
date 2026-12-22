@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
     private boolean permissionWizardStartedThisSession = false;
     private String pendingOrderId;
     private Boolean pendingNativeStoreOpenAfterPermission = null;
+    private boolean pendingRefreshAfterOverlayPermission = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -351,10 +352,47 @@ public class MainActivity extends Activity {
     private final class StoreOverlayBridge {
         @JavascriptInterface
         public void onSupabaseSession(String accessToken) {
-            if (accessToken == null || accessToken.trim().isEmpty()) return;
+            final String token = accessToken == null ? "" : accessToken.trim();
+            if (token.isEmpty()) {
+                getSharedPreferences("jajaninfood_auth", MODE_PRIVATE).edit().remove("access_token").apply();
+                runOnUiThread(() -> stopFloatingMenu());
+                return;
+            }
             getSharedPreferences("jajaninfood_auth", MODE_PRIVATE).edit()
-                    .putString("access_token", accessToken).apply();
-            runOnUiThread(() -> syncMerchantFloatingMenuFromSession(accessToken));
+                    .putString("access_token", token).apply();
+            runOnUiThread(() -> syncMerchantFloatingMenuFromSession(token));
+        }
+
+        @JavascriptInterface
+        public void onWebsiteStoreStatusChanged(boolean open) {
+            runOnUiThread(() -> {
+                getSharedPreferences("jajaninfood_floating_menu", MODE_PRIVATE).edit()
+                        .putBoolean("store_open", open).apply();
+                if (!open) {
+                    stopFloatingMenu();
+                    return;
+                }
+                if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(MainActivity.this)) {
+                    pendingRefreshAfterOverlayPermission = true;
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Aktifkan panel mengambang")
+                            .setMessage("Toko sudah dibuka di website. Izinkan JAJANINfood tampil di atas aplikasi lain agar panel toko Android ikut muncul.")
+                            .setNegativeButton("NANTI", (dialog, which) -> pendingRefreshAfterOverlayPermission = false)
+                            .setPositiveButton("BUKA PENGATURAN", (dialog, which) -> {
+                                try {
+                                    startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                            Uri.parse("package:" + getPackageName())), OVERLAY_SETTINGS_REQUEST);
+                                } catch (RuntimeException e) {
+                                    pendingRefreshAfterOverlayPermission = false;
+                                    Toast.makeText(MainActivity.this, "Pengaturan izin layar mengambang tidak dapat dibuka.", Toast.LENGTH_LONG).show();
+                                }
+                            })
+                            .setOnCancelListener(dialog -> pendingRefreshAfterOverlayPermission = false)
+                            .show();
+                    return;
+                }
+                startFloatingMenuIfAllowed();
+            });
         }
 
         @JavascriptInterface
@@ -463,7 +501,7 @@ public class MainActivity extends Activity {
             + "function add(){try{"
             + "var bridge=window.JAJANINfoodNative;"
             + "if(!bridge||!bridge.setStoreOpenFromProfile||!bridge.getStoreOpenStatus)return false;"
-            + "if(!window.__jajaninAndroidLogoutGuard){window.__jajaninAndroidLogoutGuard=true;document.addEventListener('click',function(ev){try{if(bridge.getStoreOpenStatus()!=='true')return;var el=ev.target&&ev.target.closest?ev.target.closest('button,a,[role=button],input[type=submit]'):null;if(!el)return;var label=norm((el.innerText||el.value||'')+' '+(el.getAttribute('aria-label')||'')+' '+(el.getAttribute('title')||'')+' '+(el.getAttribute('href')||''));if(/\\b(logout|log out|signout|sign out|keluar)\\b/.test(label)){ev.preventDefault();ev.stopImmediatePropagation();alert('Toko masih BUKA. Tutup toko terlebih dahulu sebelum keluar dari akun.');}}catch(e){}},true);}"
+            + "if(!window.__jajaninAndroidLogoutGuard){window.__jajaninAndroidLogoutGuard=true;function blockLogout(ev,el){try{if(bridge.getStoreOpenStatus()!=='true'||!el)return false;var label=norm((el.innerText||el.value||'')+' '+(el.id||'')+' '+(el.className||'')+' '+(el.getAttribute('name')||'')+' '+(el.getAttribute('data-action')||'')+' '+(el.getAttribute('aria-label')||'')+' '+(el.getAttribute('title')||'')+' '+(el.getAttribute('href')||''));if(!/\\b(logout|log out|signout|sign out|keluar)\\b/.test(label))return false;ev.preventDefault();ev.stopImmediatePropagation();alert('Toko masih BUKA. Tutup toko terlebih dahulu sebelum keluar dari akun.');return true;}catch(e){return false;}}document.addEventListener('click',function(ev){var el=ev.target&&ev.target.closest?ev.target.closest('button,a,[role=button],input[type=submit],[data-action],[id]'):null;blockLogout(ev,el);},true);document.addEventListener('submit',function(ev){var form=ev.target;if(!form)return;var hint=norm((form.action||'')+' '+(form.id||'')+' '+(form.className||''));if(/\\b(logout|signout|keluar)\\b/.test(hint)||form.querySelector('[id*=logout],[class*=logout],[data-action*=logout]'))blockLogout(ev,form);},true);}"
             + "var panel=document.getElementById('jajanin-store-mode-panel')||document.querySelector('section[aria-label=\\\"Pengaturan status toko\\\"]');"
             + "if(!panel){var heads=Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,strong,b,div,span'));"
             + "var heading=heads.find(function(el){var t=norm(el.innerText||el.textContent);return t.indexOf('status toko')>=0&&t.length<=48;});"
@@ -525,14 +563,14 @@ public class MainActivity extends Activity {
         if (webView == null) return;
         // SPA login does not reload the page; watch localStorage for the new session.
         String script = "(function(){if(window.__jajaninSessionMonitor)return;"
-                + "window.__jajaninSessionMonitor=true;var last='';"
-                + "function check(){try{for(var i=0;i<localStorage.length;i++){"
+                + "window.__jajaninSessionMonitor=true;var last=null;"
+                + "function check(){try{var token='';for(var i=0;i<localStorage.length;i++){"
                 + "var k=localStorage.key(i);if(k&&k.endsWith('-auth-token')){"
-                + "var s=JSON.parse(localStorage.getItem(k)||'{}');"
-                + "if(s&&s.access_token&&s.access_token!==last){last=s.access_token;"
-                + "if(window.JAJANINfoodNative&&window.JAJANINfoodNative.onSupabaseSession)"
-                + "window.JAJANINfoodNative.onSupabaseSession(s.access_token);}}}"
-                + "catch(e){}}check();window.setInterval(check,300);})()";
+                + "var session=JSON.parse(localStorage.getItem(k)||'{}');"
+                + "if(session&&session.access_token){token=session.access_token;break;}}}"
+                + "if(token!==last){last=token;if(window.JAJANINfoodNative&&window.JAJANINfoodNative.onSupabaseSession)"
+                + "window.JAJANINfoodNative.onSupabaseSession(token);}"
+                + "}catch(e){}}check();window.setInterval(check,500);})()";
         webView.evaluateJavascript(script, null);
     }
 
@@ -655,6 +693,9 @@ public class MainActivity extends Activity {
                     boolean requestedOpen = pendingNativeStoreOpenAfterPermission;
                     pendingNativeStoreOpenAfterPermission = null;
                     startNativeStoreOpenRequest(requestedOpen);
+                } else if (pendingRefreshAfterOverlayPermission) {
+                    pendingRefreshAfterOverlayPermission = false;
+                    syncFloatingMenuFromSavedStoreState();
                 } else {
                     syncFloatingMenuFromSavedStoreState();
                 }
