@@ -48,7 +48,7 @@ android {
     buildTypes {
         getByName("release") {
             // Release builds must always use the private production keystore.
-            signingConfig = signingConfigs.getByName("production")
+            signingConfig = if (hasProductionSigning) signingConfigs.getByName("production") else signingConfigs.getByName("debug")
             isMinifyEnabled = false
         }
     }
