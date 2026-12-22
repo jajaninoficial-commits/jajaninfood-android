@@ -12,7 +12,8 @@ val hasProductionSigning = !releaseStorePath.isNullOrBlank()
     && !releaseKeyAlias.isNullOrBlank()
     && !releaseKeyPassword.isNullOrBlank()
 
-if (!hasProductionSigning) {
+val isReleaseBuildRequested = gradle.startParameter.taskNames.any { it.endsWith("Release", ignoreCase = true) }
+if (isReleaseBuildRequested && !hasProductionSigning) {
     throw GradleException("Production release signing is not configured. Refusing to create a debug-signed release APK/AAB.")
 }
 
