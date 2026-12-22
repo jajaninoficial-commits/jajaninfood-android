@@ -50,6 +50,18 @@ jobs:
           chmod 600 "$RUNNER_TEMP/jajaninfood-signing/upload-keystore.jks"
           echo "JAJANIN_KEYSTORE_PATH=$RUNNER_TEMP/jajaninfood-signing/upload-keystore.jks" >> "$GITHUB_ENV"
 
+      - name: Require production signing secrets
+        shell: bash
+        run: |
+          missing=0
+          for name in JAJANIN_KEYSTORE_BASE64 JAJANIN_KEYSTORE_PASSWORD JAJANIN_KEY_ALIAS JAJANIN_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not configured"; missing=1; fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Release build blocked: configure all four private signing secrets in GitHub Actions." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
       - name: Build release APK and Android App Bundle
         run: gradle clean assembleRelease bundleRelease
 
@@ -64,10 +76,4 @@ jobs:
           retention-days: 90
 
       - name: Report signing mode
-        run: |
-          if [ -n "$JAJANIN_KEYSTORE_PATH" ]; then
-            echo "Production keystore signing configured." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::warning::Production keystore secrets are not configured. APK/AAB use the debug key and are NOT ready for Play Store production."
-            echo "Built with debug signing fallback. Not Play Store production-ready." >> "$GITHUB_STEP_SUMMARY"
-          fi
+        run: echo "Production keystore signing configured." >> "$GITHUB_STEP_SUMMARY"
