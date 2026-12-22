@@ -209,17 +209,12 @@ public class FloatingMenuService extends Service {
   }
   // Reuse the verified store ID after the first successful load. This removes
   // one network round-trip on every later panel start/refresh.
-  android.content.SharedPreferences cached=getSharedPreferences(PREFS,MODE_PRIVATE);
-  String cachedStoreId=cached.getString("store_id","");
-  String storesRaw;
-  if(!cachedStoreId.isEmpty()){
-   storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&id=eq."+cachedStoreId+"&limit=1",null,token);
-  }else{
-   String userRaw=request("GET","/auth/v1/user",null,token);
-   String owner=new JSONObject(userRaw).optString("id","");
-   if(owner.isEmpty()){throw new Exception("Authenticated user ID is empty");}
-   storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&owner_id=eq."+owner+"&limit=1",null,token);
-  }
+  // Always resolve the current owner's stores from the authenticated token.
+  // Prefer an open store so a stale cached ID cannot hide the active merchant panel.
+  String userRaw=request("GET","/auth/v1/user",null,token);
+  String owner=new JSONObject(userRaw).optString("id","");
+  if(owner.isEmpty()){throw new Exception("Authenticated user ID is empty");}
+  String storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&owner_id=eq."+owner+"&order=is_open.desc,created_at.desc&limit=1",null,token);
   JSONArray stores=new JSONArray(storesRaw);
   if(stores.length()==0){
    Log.w(TAG,"No seller store found for authenticated owner");
