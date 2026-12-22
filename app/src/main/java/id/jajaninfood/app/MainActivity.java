@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
     private boolean permissionWizardStartedThisSession = false;
     private String pendingOrderId;
     private Boolean pendingNativeStoreOpenAfterPermission = null;
+    private boolean pendingRefreshAfterOverlayPermission = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -105,17 +106,9 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if (isJajaninOrigin(Uri.parse(url))) {
-                    // Hide only the legacy floating merchant logo/menu from the website.
-                    // Keep the bottom navigation, checkout controls, and order-call UI intact.
-                    String hideLegacyFloatingLogo = "(function(){"
-                            + "var id='jajanin-disable-floating-logo';"
-                            + "if(!document.getElementById(id)){"
-                            + "var s=document.createElement('style');s.id=id;"
-                            + "s.textContent='#jajanin-floating-store-panel,#jajanin-floating-merchant-menu{display:none!important;visibility:hidden!important;pointer-events:none!important}';"
-                            + "(document.head||document.documentElement).appendChild(s);"
-                            + "}"
-                             + "})()";
-                    view.evaluateJavascript(hideLegacyFloatingLogo, null);
+                    // Do not hide website floating panels: the Android merchant panel
+                    // is a separate native overlay and these website elements may be
+                    // required by the store dashboard on smaller devices.
                     injectNativeStoreControls(view);
                     registerPushTokenFromWebSession();
                     startSupabaseSessionMonitor();
@@ -181,7 +174,9 @@ public class MainActivity extends Activity {
                 Intent intent;
                 try {
                     intent = params.createIntent();
-                    startActivityForResult(intent, FILE_CHOOSER_REQUEST);
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    Intent chooser = Intent.createChooser(intent, "Pilih foto");
+                    startActivityForResult(chooser, FILE_CHOOSER_REQUEST);
                     return true;
                 } catch (RuntimeException e) {
                     pendingFileCallback = null;
@@ -351,10 +346,47 @@ public class MainActivity extends Activity {
     private final class StoreOverlayBridge {
         @JavascriptInterface
         public void onSupabaseSession(String accessToken) {
-            if (accessToken == null || accessToken.trim().isEmpty()) return;
+            final String token = accessToken == null ? "" : accessToken.trim();
+            if (token.isEmpty()) {
+                getSharedPreferences("jajaninfood_auth", MODE_PRIVATE).edit().remove("access_token").apply();
+                runOnUiThread(() -> stopFloatingMenu());
+                return;
+            }
             getSharedPreferences("jajaninfood_auth", MODE_PRIVATE).edit()
-                    .putString("access_token", accessToken).apply();
-            runOnUiThread(() -> syncMerchantFloatingMenuFromSession(accessToken));
+                    .putString("access_token", token).apply();
+            runOnUiThread(() -> syncMerchantFloatingMenuFromSession(token));
+        }
+
+        @JavascriptInterface
+        public void onWebsiteStoreStatusChanged(boolean open) {
+            runOnUiThread(() -> {
+                getSharedPreferences("jajaninfood_floating_menu", MODE_PRIVATE).edit()
+                        .putBoolean("store_open", open).apply();
+                if (!open) {
+                    stopFloatingMenu();
+                    return;
+                }
+                if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(MainActivity.this)) {
+                    pendingRefreshAfterOverlayPermission = true;
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Aktifkan panel mengambang")
+                            .setMessage("Toko sudah dibuka di website. Izinkan JAJANINfood tampil di atas aplikasi lain agar panel toko Android ikut muncul.")
+                            .setNegativeButton("NANTI", (dialog, which) -> pendingRefreshAfterOverlayPermission = false)
+                            .setPositiveButton("BUKA PENGATURAN", (dialog, which) -> {
+                                try {
+                                    startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                            Uri.parse("package:" + getPackageName())), OVERLAY_SETTINGS_REQUEST);
+                                } catch (RuntimeException e) {
+                                    pendingRefreshAfterOverlayPermission = false;
+                                    Toast.makeText(MainActivity.this, "Pengaturan izin layar mengambang tidak dapat dibuka.", Toast.LENGTH_LONG).show();
+                                }
+                            })
+                            .setOnCancelListener(dialog -> pendingRefreshAfterOverlayPermission = false)
+                            .show();
+                    return;
+                }
+                startFloatingMenuIfAllowed();
+            });
         }
 
         @JavascriptInterface
@@ -455,27 +487,26 @@ public class MainActivity extends Activity {
 
 
     private void injectNativeStoreControls(WebView view) {
+        // Keep the existing website UI unchanged. Observe its original store switch
+        // and notify the native overlay only after the website has refreshed its state.
         String script = "(function(){"
-            + "if(window.__jajaninNativeStoreControlsInstalled)return;window.__jajaninNativeStoreControlsInstalled=true;"
-            + "function norm(s){return (s||'').replace(/\\s+/g,' ').trim().toLowerCase();}"
-            + "function add(){try{var bridge=window.JAJANINfoodNative;if(!bridge||!bridge.setStoreOpenFromProfile)return false;"
-            + "var all=[].slice.call(document.querySelectorAll('div,section,article'));"
-            + "var phrase='status toko ditampilkan otomatis dari sistem jajaninfood';"
-            + "var candidates=all.filter(function(n){var t=norm(n.innerText);return t.indexOf(phrase)>=0&&/(online|offline)/i.test(t)&&t.length<1800;});"
-            + "candidates.sort(function(a,b){return norm(a.innerText).length-norm(b.innerText).length});"
-            + "var card=candidates[0];"
-            + "if(!card){var hs=[].slice.call(document.querySelectorAll('h1,h2,h3,h4'));var h=hs.find(function(n){return /status toko/i.test(n.innerText||'')});if(h){var p=h;for(var k=0;k<7&&p;k++,p=p.parentElement){var t=norm(p.innerText);if(t.indexOf('status toko')>=0&&/(online|offline)/i.test(t)&&t.length<1800){card=p;break;}}}}"
-            + "if(!card)return false;"
-            + "var wrap=card.querySelector('#jajanin-native-store-controls');if(!wrap){wrap=document.createElement('div');wrap.id='jajanin-native-store-controls';wrap.style.cssText='display:flex;flex-direction:column;gap:8px;margin:14px 0 4px;padding:12px;border:1px solid #9adbd2;border-radius:12px;background:#f0fffb';"
-            + "var label=document.createElement('div');label.textContent='KONTROL BUKA / TUTUP TOKO';label.style.cssText='font-weight:700;font-size:13px;color:#087c74';wrap.appendChild(label);"
-            + "var note=document.createElement('div');note.textContent='Khusus aplikasi Android. Status tersinkron dengan panel mengambang J.';note.style.cssText='font-size:12px;color:#58716d';wrap.appendChild(note);"
-            + "var b=document.createElement('button');b.type='button';b.id='jajanin-native-store-toggle';b.style.cssText='width:100%;border:0;border-radius:10px;padding:13px 10px;background:#ffd12e;color:#173b36;font-weight:800;font-size:14px';wrap.appendChild(b);"
-            + "b.onclick=function(){var open=b.getAttribute('data-next-open')==='true';if(!confirm((open?'Buka':'Tutup')+' toko sekarang?'))return;b.disabled=true;b.textContent='MENYIMPAN...';bridge.setStoreOpenFromProfile(open);window.setTimeout(function(){b.disabled=false;update()},2500)};"
-            + "card.appendChild(wrap);}"
-            + "function update(){var saved=bridge.getStoreOpenStatus();var t=norm(card.innerText);var isOpen=saved==='true'?true:saved==='false'?false:/online/.test(t)&&!/offline/.test(t);var b=wrap.querySelector('#jajanin-native-store-toggle');if(!b)return;b.setAttribute('data-next-open',String(!isOpen));b.textContent=isOpen?'TUTUP TOKO':'BUKA TOKO';b.style.background=isOpen?'#ffd12e':'#d8f5e9';}"
-            + "update();return true;"
-            + "}catch(e){return false;}}"
-            + "add();var attempts=0;var timer=window.setInterval(function(){attempts++;if(add()||attempts>=60)window.clearInterval(timer)},1000);"
+            + "if(window.__jajaninNativeStoreObserver)return;window.__jajaninNativeStoreObserver=true;"
+            + "document.addEventListener('click',function(ev){"
+            + "var button=ev.target&&ev.target.closest?ev.target.closest('#jajanin-store-switches .jajanin-store-switch-btn'):null;"
+            + "if(!button)return;"
+            + "var row=button.closest('.jajanin-store-switch-row');"
+            + "var storeName=row&&row.querySelector('strong')?row.querySelector('strong').textContent.trim():'';"
+            + "var requestedOpen=button.classList.contains('is-closed');"
+            + "var tries=0;"
+            + "var check=function(){tries++;"
+            + "var rows=Array.from(document.querySelectorAll('#jajanin-store-switches .jajanin-store-switch-row'));"
+            + "var currentRow=rows.find(function(r){return storeName&&r.querySelector('strong')&&r.querySelector('strong').textContent.trim()===storeName;});"
+            + "var current=currentRow&&currentRow.querySelector('.jajanin-store-switch-btn');"
+            + "if(current&&((requestedOpen&&current.classList.contains('is-open'))||(!requestedOpen&&current.classList.contains('is-closed')))){"
+            + "try{window.JAJANINfoodNative&&window.JAJANINfoodNative.onWebsiteStoreStatusChanged(requestedOpen);}catch(e){}return;}"
+            + "if(tries<12)window.setTimeout(check,500);"
+            + "};window.setTimeout(check,500);"
+            + "},true);"
             + "})();";
         view.evaluateJavascript(script, null);
     }
@@ -484,14 +515,14 @@ public class MainActivity extends Activity {
         if (webView == null) return;
         // SPA login does not reload the page; watch localStorage for the new session.
         String script = "(function(){if(window.__jajaninSessionMonitor)return;"
-                + "window.__jajaninSessionMonitor=true;var last='';"
-                + "function check(){try{for(var i=0;i<localStorage.length;i++){"
+                + "window.__jajaninSessionMonitor=true;var last=null;"
+                + "function check(){try{var token='';for(var i=0;i<localStorage.length;i++){"
                 + "var k=localStorage.key(i);if(k&&k.endsWith('-auth-token')){"
-                + "var s=JSON.parse(localStorage.getItem(k)||'{}');"
-                + "if(s&&s.access_token&&s.access_token!==last){last=s.access_token;"
-                + "if(window.JAJANINfoodNative&&window.JAJANINfoodNative.onSupabaseSession)"
-                + "window.JAJANINfoodNative.onSupabaseSession(s.access_token);}}}"
-                + "catch(e){}}check();window.setInterval(check,300);})()";
+                + "var session=JSON.parse(localStorage.getItem(k)||'{}');"
+                + "if(session&&session.access_token){token=session.access_token;break;}}}"
+                + "if(token!==last){last=token;if(window.JAJANINfoodNative&&window.JAJANINfoodNative.onSupabaseSession)"
+                + "window.JAJANINfoodNative.onSupabaseSession(token);}"
+                + "}catch(e){}}check();window.setInterval(check,500);})()";
         webView.evaluateJavascript(script, null);
     }
 
@@ -607,6 +638,7 @@ public class MainActivity extends Activity {
             specialPermissionStep = 4;
             if (!Settings.canDrawOverlays(this)) {
                 pendingNativeStoreOpenAfterPermission = null;
+                pendingRefreshAfterOverlayPermission = false;
                 Toast.makeText(this, "Izin layar mengambang belum aktif. Panel toko belum dapat ditampilkan.", Toast.LENGTH_LONG).show();
             } else {
                 Toast.makeText(this, "Izin layar mengambang aktif.", Toast.LENGTH_SHORT).show();
@@ -614,6 +646,9 @@ public class MainActivity extends Activity {
                     boolean requestedOpen = pendingNativeStoreOpenAfterPermission;
                     pendingNativeStoreOpenAfterPermission = null;
                     startNativeStoreOpenRequest(requestedOpen);
+                } else if (pendingRefreshAfterOverlayPermission) {
+                    pendingRefreshAfterOverlayPermission = false;
+                    syncFloatingMenuFromSavedStoreState();
                 } else {
                     syncFloatingMenuFromSavedStoreState();
                 }
