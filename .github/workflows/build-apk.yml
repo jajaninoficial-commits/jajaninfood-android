@@ -1,4 +1,4 @@
-name: Build JAJANINfood Release APK
+name: Build JAJANINfood Android APK and AAB
 
 on:
   workflow_dispatch:
@@ -6,6 +6,7 @@ on:
     branches:
       - fix/webview-touch-freeze
       - fix/floating-panel-overlay-permission
+      - fix/android-production-build-aab
 
 permissions:
   contents: read
@@ -13,6 +14,10 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      JAJANIN_KEYSTORE_PASSWORD: ${{ secrets.JAJANIN_KEYSTORE_PASSWORD }}
+      JAJANIN_KEY_ALIAS: ${{ secrets.JAJANIN_KEY_ALIAS }}
+      JAJANIN_KEY_PASSWORD: ${{ secrets.JAJANIN_KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,14 +38,34 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build signed release APK
-        run: gradle clean assembleRelease
+      - name: Configure private production keystore
+        if: ${{ secrets.JAJANIN_KEYSTORE_BASE64 != '' && secrets.JAJANIN_KEYSTORE_PASSWORD != '' && secrets.JAJANIN_KEY_ALIAS != '' && secrets.JAJANIN_KEY_PASSWORD != '' }}
+        env:
+          JAJANIN_KEYSTORE_BASE64: ${{ secrets.JAJANIN_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/jajaninfood-signing"
+          echo "$JAJANIN_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/jajaninfood-signing/upload-keystore.jks"
+          chmod 600 "$RUNNER_TEMP/jajaninfood-signing/upload-keystore.jks"
+          echo "JAJANIN_KEYSTORE_PATH=$RUNNER_TEMP/jajaninfood-signing/upload-keystore.jks" >> "$GITHUB_ENV"
 
-      - name: Upload release APK
+      - name: Build release APK and Android App Bundle
+        run: gradle clean assembleRelease bundleRelease
+
+      - name: Upload APK and AAB artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: JAJANINfood-Release-APK
-          path: app/build/outputs/apk/release/app-release.apk
+          name: JAJANINfood-Android-Release
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+          retention-days: 90
 
-# Rebuild requested for the latest floating-menu warning update.
+      - name: Report signing mode
+        run: |
+          if [ -n "$JAJANIN_KEYSTORE_PATH" ]; then
+            echo "Production keystore signing configured." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Production keystore secrets are not configured. APK/AAB use the debug key and are NOT ready for Play Store production."
+            echo "Built with debug signing fallback. Not Play Store production-ready." >> "$GITHUB_STEP_SUMMARY"
+          fi
