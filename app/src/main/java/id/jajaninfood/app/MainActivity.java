@@ -508,9 +508,8 @@ public class MainActivity extends Activity {
             + "if(!window.__jajaninNativeStoreTogglePoll){window.__jajaninNativeStoreTogglePoll=window.setInterval(function(){"
             + "if(!document.documentElement.contains(panel)){window.clearInterval(window.__jajaninNativeStoreTogglePoll);window.__jajaninNativeStoreTogglePoll=0;return;}"
             + "update();},1000);}"
-            + "if(!window.__jajaninNativeStoreToggleObserver&&window.MutationObserver){"
-            + "window.__jajaninNativeStoreToggleObserver=new MutationObserver(update);"
-            + "window.__jajaninNativeStoreToggleObserver.observe(panel,{childList:true,subtree:true,characterData:true,attributes:true});}"
+            + "// Avoid observing mutations made by update() itself; polling prevents a WebView mutation loop."
+
             + "return true;"
             + "}catch(e){return false;}}"
             + "if(!add()){var timer=window.setInterval(function(){attempts++;if(add()||attempts>=90)window.clearInterval(timer);},500);}"
