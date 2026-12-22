@@ -12,6 +12,10 @@ val hasProductionSigning = !releaseStorePath.isNullOrBlank()
     && !releaseKeyAlias.isNullOrBlank()
     && !releaseKeyPassword.isNullOrBlank()
 
+if (!hasProductionSigning) {
+    throw GradleException("Production release signing is not configured. Refusing to create a debug-signed release APK/AAB.")
+}
+
 android {
     namespace = "id.jajaninfood.app"
     compileSdk = 35
@@ -42,13 +46,8 @@ android {
 
     buildTypes {
         getByName("release") {
-            // Production signing is enabled only when all private keystore inputs are
-            // provided by the CI environment. Debug signing is a development fallback.
-            signingConfig = if (hasProductionSigning) {
-                signingConfigs.getByName("production")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            // Release builds must always use the private production keystore.
+            signingConfig = signingConfigs.getByName("production")
             isMinifyEnabled = false
         }
     }
