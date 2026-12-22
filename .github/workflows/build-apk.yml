@@ -7,6 +7,9 @@ on:
       - fix/webview-touch-freeze
       - fix/floating-panel-overlay-permission
       - fix/android-production-build-aab
+  pull_request:
+    branches:
+      - fix/floating-panel-overlay-permission
 
 permissions:
   contents: read
@@ -15,6 +18,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
+      JAJANIN_KEYSTORE_BASE64: ${{ secrets.JAJANIN_KEYSTORE_BASE64 }}
       JAJANIN_KEYSTORE_PASSWORD: ${{ secrets.JAJANIN_KEYSTORE_PASSWORD }}
       JAJANIN_KEY_ALIAS: ${{ secrets.JAJANIN_KEY_ALIAS }}
       JAJANIN_KEY_PASSWORD: ${{ secrets.JAJANIN_KEY_PASSWORD }}
@@ -39,9 +43,7 @@ jobs:
           gradle-version: "8.9"
 
       - name: Configure private production keystore
-        if: ${{ secrets.JAJANIN_KEYSTORE_BASE64 != '' && secrets.JAJANIN_KEYSTORE_PASSWORD != '' && secrets.JAJANIN_KEY_ALIAS != '' && secrets.JAJANIN_KEY_PASSWORD != '' }}
-        env:
-          JAJANIN_KEYSTORE_BASE64: ${{ secrets.JAJANIN_KEYSTORE_BASE64 }}
+        if: ${{ env.JAJANIN_KEYSTORE_BASE64 != '' && env.JAJANIN_KEYSTORE_PASSWORD != '' && env.JAJANIN_KEY_ALIAS != '' && env.JAJANIN_KEY_PASSWORD != '' }}
         run: |
           mkdir -p "$RUNNER_TEMP/jajaninfood-signing"
           echo "$JAJANIN_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/jajaninfood-signing/upload-keystore.jks"
