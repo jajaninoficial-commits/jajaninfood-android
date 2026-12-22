@@ -214,7 +214,8 @@ public class FloatingMenuService extends Service {
   String userRaw=request("GET","/auth/v1/user",null,token);
   String owner=new JSONObject(userRaw).optString("id","");
   if(owner.isEmpty()){throw new Exception("Authenticated user ID is empty");}
-  // Only use a store that is approved and active. A stale/inactive store must never drive the Android overlay.\n  String storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&owner_id=eq."+owner+"&verification_status=eq.approved&is_active=eq.true&order=is_open.desc,created_at.desc&limit=1",null,token);
+  // Only use a store that is approved and active. A stale/inactive store must never drive the Android overlay.
+  String storesRaw=request("GET","/rest/v1/seller_stores?select=id,store_name,is_open&owner_id=eq."+owner+"&verification_status=eq.approved&is_active=eq.true&order=is_open.desc,created_at.desc&limit=1",null,token);
   JSONArray stores=new JSONArray(storesRaw);
   if(stores.length()==0){
    Log.w(TAG,"No seller store found for authenticated owner");
